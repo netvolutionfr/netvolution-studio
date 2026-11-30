@@ -135,17 +135,33 @@ export const listMediaSizes = async (projectId: string) =>
 export const listMediaFiles = async (projectId: string) =>
   (await (await call(project(projectId, '/media'))).json()) as string[];
 
+/** Static build running in the background (PU-01); its site is downloadable as a ZIP once done. */
+export type BuildJob = {
+  id: string;
+  state: 'building' | 'done' | 'failed' | 'cancelled';
+  /** Last lines of the build output. */
+  log: string[];
+  staticPath?: string;
+  /** Downloadable at ./api/exports/<name>.zip. */
+  staticDownload?: string;
+};
+
 export type ExportResult = {
   path: string;
-  staticPath?: string;
-  /** Archive names, downloadable at ./api/exports/<name>.tar.gz (hosted Studio, ADR-0015). */
+  /** Archive name, downloadable at ./api/exports/<name>.tar.gz (hosted Studio, ADR-0015). */
   download?: string;
-  staticDownload?: string;
+  build?: BuildJob;
   files: number;
   checks: Check[];
 };
 
-/** Exports the site as edited (checked again by the server); `build` also produces the static site. */
+/** State of a static build; `cancel` stops it. */
+export const buildState = async (id: string, cancel = false) =>
+  (await (
+    await call(`./api/builds/${id}`, cancel ? { method: 'DELETE', headers: HEADERS } : {})
+  ).json()) as BuildJob;
+
+/** Exports the site as edited (checked again by the server); `build` also starts the static build. */
 export async function exportAstro(doc: Site, build = false) {
   const res = await call(project(doc.id, '/export'), {
     method: 'POST',

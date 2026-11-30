@@ -274,6 +274,8 @@ export function siteFiles(site: Site): Files {
   const internal = redirects.filter((r) => r.to.startsWith('/'));
   const files: Files = {
     'public/robots.txt': `User-agent: *\nAllow: /\n${origin ? `\nSitemap: ${origin}/sitemap.xml\n` : ''}`,
+    // Apache (most shared hosts): the error page, and the redirects below (PU-02).
+    'public/.htaccess': 'ErrorDocument 404 /404.html\n',
     'astro.config.mjs': [
       "import react from '@astrojs/react';",
       "import { defineConfig } from 'astro/config';",
@@ -311,20 +313,20 @@ export function siteFiles(site: Site): Files {
     ].join('\n');
   }
   if (redirects.length) {
-    files['redirects/_redirects'] = `${redirects.map((r) => `${r.from} ${r.to} ${r.status}`).join('\n')}\n`;
+    files['public/_redirects'] = `${redirects.map((r) => `${r.from} ${r.to} ${r.status}`).join('\n')}\n`;
     files['redirects/nginx.conf'] = `${redirects
       .map((r) => `location = ${r.from} { return ${r.status} ${nginxArgument(r.to)}; }`)
       .join('\n')}\n`;
-    files['redirects/.htaccess'] =
-      `${redirects.map((r) => `Redirect ${r.status} ${r.from} ${r.to}`).join('\n')}\n`;
+    files['public/.htaccess'] =
+      `ErrorDocument 404 /404.html\n${redirects.map((r) => `Redirect ${r.status} ${r.from} ${r.to}`).join('\n')}\n`;
     files['redirects/README.md'] = [
       '# Redirects',
       '',
       'A static site cannot enforce an HTTP redirect on its own: it depends on the server or the host.',
       '',
-      '- `_redirects`: Netlify, Cloudflare Pages (copy into `dist/` after the build).',
+      '- `public/_redirects`: Netlify, Cloudflare Pages; copied to the root of `dist/` by the build.',
+      '- `public/.htaccess`: Apache (`mod_alias`); copied to the root of `dist/` by the build.',
       '- `nginx.conf`: directives to include in the `server` block.',
-      '- `.htaccess`: Apache (`mod_alias`), to copy into `dist/`.',
       '',
       'Internal redirects are also declared in `astro.config.mjs`: for each one, the build produces a page',
       'that redirects the browser (`meta refresh`), useful when the server cannot be configured.',
@@ -400,9 +402,10 @@ Copy the content of \`dist/\` to any static web server (Apache, nginx, Netlify, 
 Only the pages with an interactive component load a small script; the rest is HTML and CSS.
 
 - \`public/robots.txt\` and \`public/sitemap.xml\` (when the site URL is set) are copied to the root of \`dist/\`.
-- \`dist/404.html\` is the error page: declare it to the server (\`ErrorDocument 404 /404.html\` for Apache,
+- \`dist/404.html\` is the error page: declare it to the server (\`dist/.htaccess\` does it for Apache,
   \`error_page 404 /404.html;\` for nginx; automatic on Netlify and Cloudflare Pages).
-- Redirects: see \`redirects/README.md\` if it exists.
+- Redirects: \`public/_redirects\` (Netlify, Cloudflare Pages) and \`public/.htaccess\` (Apache) are copied to
+  \`dist/\`; for nginx and the details, see \`redirects/README.md\` if it exists.
 - \`MEDIA.md\` lists the media of the site.
 
 ## Structure

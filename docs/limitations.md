@@ -27,7 +27,7 @@
 - Components: YouTube/Vimeo video only (no local file), 20 icons; contact form without its own sending (ADR-0026: a service or the host's script receives the data), without attachment, radio button or conditional field; a closed accordion is edited through "Open" or the tree.
 - Media library: no folders, file replacement or cleanup of orphans (fonts: see the changes of 10/31/2026). The bench no longer compares image pixels, optimized at build time (ADR-0010).
 - Navigation: one submenu level, no closing with Escape; the collapsed menu opens in the flow. One header and one footer in the interface.
-- Export: static build run within the request (network required, no progress); no ZIP; no contrast check in the Studio; sitemap and absolute URLs only when the site URL is set.
+- Export: no contrast check in the Studio; sitemap and absolute URLs only when the site URL is set. The static build runs in the background with its progress (06-publishing.md PU-01); outside the desktop application, it still runs `npm ci` (network required).
 - Trash (`data/trash/`) never emptied by the Studio, no restore from the interface.
 - Milestone 1 documents (`data/documents/`) are imported from the Projects screen; their media (`data/media/`) are not carried over.
 
@@ -73,7 +73,7 @@
 
 ## Desktop application (ADR-0028) and device preview (ADR-0027)
 
-- **Static build of an export** in the desktop application: it needs Node and npm installed on the machine. The Astro sources export works without them.
+- **Static build of an export** in the desktop application: offline, with the bundled dependencies and Node (ADR-0029); about 145 MB more in the installed application. Build jobs are kept in memory: they are lost when the application quits (the exported folders stay).
 - **AI assistant** unavailable in the desktop application: no screen to enter a key yet.
 - **No automatic update**. macOS is signed and notarized; Windows and Linux are not signed, and not tried yet.
 - **Device preview**: view only (no selection or editing from the phone), over HTTP on the local network with a token. The phone must be on the same Wi-Fi as the computer. Reloading the Studio interrupts the live updates until the dialog is reopened.

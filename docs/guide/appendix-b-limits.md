@@ -58,9 +58,8 @@ The Studio is young: some features of page builders do not exist yet, others are
 
 | Limit | Workaround |
 |---|---|
-| The static site is built on the Studio's server, in one to a few minutes, without a progress bar | Wait without closing the export window |
 | The export window does not keep the list of previous exports | Download the archives as soon as the export ends |
-| The archives are `.tar.gz`, not `.zip` | macOS and Windows 11 open them; otherwise 7-Zip |
+| The Astro sources are a `.tar.gz` (the static site is a `.zip`) | macOS and Windows 11 open them; otherwise 7-Zip |
 | No automatic publishing to a host | Manual upload of the files (chapter [Publish and deliver](11-publish-and-deliver.md)) |
 | Sources changed by hand by a developer cannot be imported back | Decide who evolves the site: the Studio or the code |
 

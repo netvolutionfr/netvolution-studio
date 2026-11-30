@@ -91,11 +91,12 @@
     "exportArchive": "Export archive (site and media)",
     "archiveUnsaved": "The archive contains the saved version. Continue without saving?",
     "saveAsTemplate": "Save as site template…",
-    "exportSite": "Export site (Astro)…",
     "closeMessage": "Close message",
     "failed": "Failed: {{message}}",
     "overwrite": "Overwrite the server version",
-    "retry": "Retry"
+    "retry": "Retry",
+    "downloadSite": "Download the site (ZIP)…",
+    "exportSources": "Export for a developer (Astro sources)…"
   },
   "projects": {
     "missingMedia_one": "{{count}} referenced media file not found: image to replace.",
@@ -138,7 +139,6 @@
     "security": "Anyone on this network who has this code can view the project until you stop sharing."
   },
   "export": {
-    "title": "Export the site",
     "checking": "Running checks…",
     "checks": "Pre-export checks",
     "noProblem": "No problems found.",
@@ -148,15 +148,23 @@
     "warnings_one": "{{count}} warning",
     "warnings_other": "{{count}} warnings",
     "warningsHint": ": export is still possible.",
-    "build": "Also build the static site (npm ci + Astro build: network required, one to a few minutes)",
     "sources": "Astro sources: ",
-    "download": "Download (.tar.gz)",
-    "staticSite": "Static site, ready to host: ",
+    "download": "Download the sources (.tar.gz)",
+    "downloadZip": "Download the ZIP",
+    "building": "Preparing the site…",
+    "cancelBuild": "Cancel",
+    "buildFailed": "Preparing the site failed. Last lines:",
+    "buildCancelled": "Preparation cancelled.",
     "failed": "Failed: {{message}}",
     "close": "Close",
-    "exportingWithBuild": "Exporting and building…",
     "exporting": "Exporting…",
-    "export": "Export"
+    "export": "Export",
+    "siteTitle": "Download the site",
+    "siteIntro": "A ZIP of the finished site: the pages, images and files to put on your host, or to drop on Netlify.",
+    "sourcesTitle": "Export for a developer",
+    "sourcesIntro": "The site's source code (an Astro project), for a developer who takes the site over without the Studio. To put the site online, use Download the site (ZIP) instead.",
+    "prepareSite": "Prepare the ZIP",
+    "siteReady": "The site is ready."
   },
   "pages": {
     "add": "Add a page",
@@ -1145,7 +1153,8 @@
     "sniff": "The file content does not match its type",
     "dimensions": "Invalid dimensions",
     "checks": "Checks before export: blocking errors",
-    "build": "Astro build failed: {{detail}}",
+    "building": "A static build of this project is already running",
+    "buildJob": "Build not found",
     "templateName": "Template name required",
     "route": "Unknown route",
     "internal": "Internal error",

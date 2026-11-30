@@ -5,6 +5,7 @@ import {
   BookCopy,
   CircleAlert,
   CircleCheck,
+  Code,
   Download,
   Ellipsis,
   PackageOpen,
@@ -32,7 +33,7 @@ export function DocumentBar() {
     URL.revokeObjectURL(url);
   };
 
-  const [exporting, setExporting] = useState(false);
+  const [exporting, setExporting] = useState<'site' | 'sources' | null>(null);
 
   /** Site template (CS-02) from the saved version of the project. */
   const asTemplate = async () => {
@@ -110,10 +111,11 @@ export function DocumentBar() {
             onSelect: () => void asTemplate(),
           },
           'separator',
-          { label: t('documentBar.exportSite'), icon: PackageOpen, onSelect: () => setExporting(true) },
+          { label: t('documentBar.downloadSite'), icon: PackageOpen, onSelect: () => setExporting('site') },
+          { label: t('documentBar.exportSources'), icon: Code, onSelect: () => setExporting('sources') },
         ]}
       />
-      <ExportDialog open={exporting} onClose={() => setExporting(false)} />
+      <ExportDialog open={!!exporting} mode={exporting ?? 'site'} onClose={() => setExporting(null)} />
       <div className="toasts">
         {session.notice && (
           <div className="toast notice" aria-live="polite">

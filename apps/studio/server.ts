@@ -1,6 +1,7 @@
 // Production server of the Studio (ADR-0015): the built application and the API on one port, for a
 // container behind a reverse proxy that provides HTTPS and the access protection (CLAUDE §8). No
 // authentication here: never expose this port directly to the Internet.
+import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { extname, join, resolve, sep } from 'node:path';
@@ -36,6 +37,10 @@ const api = createApi({
   ai: aiConfigFromEnv(process.env, join(dataDir, 'ai-log.jsonl')),
   allowedHosts,
   ...(lan && { lan }),
+  // Export dependencies bundled with the desktop application (ADR-0029, desktop/stage.ts).
+  ...(existsSync(join(repo, 'export-deps/node_modules')) && {
+    buildDeps: join(repo, 'export-deps/node_modules'),
+  }),
 });
 
 const TYPES: Record<string, string> = {

@@ -118,8 +118,8 @@ async function capture(browser: Browser, url: string, lang: Lang) {
   await page.keyboard.press('ControlOrMeta+s');
   await page.locator('.toolbar .status', { hasText: saved }).waitFor({ timeout: 5000 });
   await page.getByRole('button', { name: t('Plus d’actions') }).click();
-  await page.getByRole('menuitem', { name: t('Exporter le site (Astro)…') }).click();
-  const dialog = page.getByRole('dialog', { name: t('Exporter le site') });
+  await page.getByRole('menuitem', { name: t('Télécharger le site (ZIP)…') }).click();
+  const dialog = page.getByRole('dialog', { name: t('Télécharger le site') });
   await dialog.getByText(t('Contrôles avant export')).waitFor({ timeout: 5000 });
   await shot('export', dialog);
   await dialog.getByRole('button', { name: t('Fermer') }).click();
@@ -181,12 +181,13 @@ async function capture(browser: Browser, url: string, lang: Lang) {
   await page.keyboard.press('ControlOrMeta+s');
   await page.locator('.toolbar .status', { hasText: saved }).waitFor({ timeout: 5000 });
   await page.getByRole('button', { name: t('Plus d’actions') }).click();
-  await page.getByRole('menuitem', { name: t('Exporter le site (Astro)…') }).click();
-  await dialog.getByText(t('Contrôles avant export')).waitFor({ timeout: 5000 });
-  await dialog.getByRole('button', { name: t('Exporter'), exact: true }).click();
-  await dialog.locator('.export-result').waitFor({ timeout: 60_000 });
-  await shot('export-result', dialog);
-  await dialog.getByRole('button', { name: t('Fermer') }).click();
+  await page.getByRole('menuitem', { name: t('Exporter pour un développeur (sources Astro)…') }).click();
+  const developer = page.getByRole('dialog', { name: t('Exporter pour un développeur') });
+  await developer.getByText(t('Contrôles avant export')).waitFor({ timeout: 5000 });
+  await developer.getByRole('button', { name: t('Exporter'), exact: true }).click();
+  await developer.locator('.export-result').waitFor({ timeout: 60_000 });
+  await shot('export-result', developer);
+  await developer.getByRole('button', { name: t('Fermer') }).click();
 
   // Chapters 8 to 10.
   step(`[${lang}] Reuse: sections, reusable component`);

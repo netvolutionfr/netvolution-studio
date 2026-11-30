@@ -1,12 +1,11 @@
 // Development persistence adapter (ADR-0004, ADR-0008): projects, media and
 // export over HTTP, served by the Vite dev/preview server on 127.0.0.1 only.
 // Not a production backend.
-import { execFile, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { copyFile, cp, mkdir, readdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join, resolve, sep } from 'node:path';
-import { promisify } from 'node:util';
 import { registry } from '@ns/components/definitions';
 import {
   AiError,
@@ -24,6 +23,7 @@ import {
 } from '@ns/core';
 import { exportProject } from '../../../packages/export-astro/src/write.ts';
 import { type AiConfig, createAiService } from './ai/service.ts';
+import { type BuildJob, createBuilds, writeZip } from './build.ts';
 import type { Lan } from './lan.ts';
 import { checkSvg, cleanName, EXT_TYPE, guessFont, MAX_UPLOAD, MEDIA_FILE, MEDIA_TYPES } from './media.ts';
 
@@ -46,6 +46,11 @@ export type ApiOptions = {
   allowedHosts?: string[];
   /** Device preview on the local network (ADR-0027); unavailable when absent. */
   lan?: Lan;
+  /**
+   * Bundled dependencies of the export (`node_modules`, desktop application, ADR-0029): the static
+   * build then runs offline with this Node. Absent: `npm ci` then `npm run build`.
+   */
+  buildDeps?: string;
 };
 
 type CatalogFont = {
@@ -70,7 +75,6 @@ type Archive = {
   media: Record<string, unknown>;
   template?: { name: string; description: string };
 };
-const run = promisify(execFile);
 
 class HttpError extends Error {
   readonly status: number;
@@ -193,6 +197,15 @@ export function createApi(options: ApiOptions) {
       dailyTokens: 200_000,
     },
   );
+  const builds = createBuilds({ deps: options.buildDeps });
+  /** Name of an export folder, downloadable at /api/exports/<name>.tar.gz (or .zip for a static site). */
+  const downloadName = (path: string) => path.slice(resolve(options.exportsDir).length + 1);
+  const publicJob = (job: BuildJob) => ({
+    id: job.id,
+    state: job.state,
+    log: job.log,
+    ...(job.state === 'done' && { staticPath: job.staticDir, staticDownload: downloadName(job.staticDir) }),
+  });
   const userTemplates = join(options.dataDir, 'templates');
   const templateDirs = (): [string, boolean][] => [
     ...(options.templatesDir ? ([[options.templatesDir, true]] as [string, boolean][]) : []),
@@ -504,6 +517,31 @@ export function createApi(options: ApiOptions) {
       return true;
     }
 
+    // GET /api/exports/:name.zip — a static site as a ZIP, `index.html` at the root (PU-03).
+    const zipped = /^\/api\/exports\/([a-z0-9]+-[0-9T-]{19}-static)\.zip$/.exec(url.pathname);
+    if (zipped && req.method === 'GET') {
+      const name = zipped[1] as string;
+      const dir = inside(options.exportsDir, name);
+      if (!(await stat(dir).catch(() => null))?.isDirectory()) throw new HttpError(404, msg('server.export'));
+      res.writeHead(200, {
+        'content-type': 'application/zip',
+        'content-disposition': `attachment; filename="${name}.zip"`,
+        'cache-control': 'no-store',
+      });
+      await writeZip(dir, res).catch(() => res.destroy());
+      return true;
+    }
+
+    // GET /api/builds/:id — state of a static build (PU-01); DELETE cancels it.
+    const built = /^\/api\/builds\/([0-9a-f]{16})$/.exec(url.pathname);
+    if (built && (req.method === 'GET' || req.method === 'DELETE')) {
+      const id = built[1] as string;
+      const job = req.method === 'GET' ? builds.get(id) : builds.cancel(id);
+      if (!job) throw new HttpError(404, msg('server.buildJob'));
+      send(200, publicJob(job));
+      return true;
+    }
+
     const project = /^\/api\/projects\/([^/]+)(\/[a-z]+)?$/.exec(url.pathname);
     if (project) {
       const id = decodeURIComponent(project[1] as string);
@@ -645,8 +683,8 @@ export function createApi(options: ApiOptions) {
       }
       // POST /api/projects/:id/export — body: the site as edited (saved or not); writes a standalone
       // Astro project under exportsDir.
-      // Body: { site, build? }. Pre-export checks (SB-11) block on errors; with `build`, the static site is
-      // also built (npm ci + astro build in the exported sources) and copied next to them (SB-10).
+      // Body: { site, build? }. Pre-export checks (SB-11) block on errors; with `build`, a job builds the
+      // static site next to the sources (SB-10, PU-01), followed with GET /api/builds/:id.
       if (action === 'POST /export') {
         await readSite(id);
         const input = (await jsonBody(req)) as { site?: unknown; build?: unknown };
@@ -656,32 +694,20 @@ export function createApi(options: ApiOptions) {
           throw new HttpError(422, msg('server.checks'), checks);
         }
         if (site.id !== id) throw new HttpError(400, msg('server.siteId'));
+        if (input.build === true && builds.busy(id)) throw new HttpError(409, msg('server.building'));
         const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
         const outDir = inside(options.exportsDir, `${id}-${stamp}`);
         const files = await exportProject(site, registry, outDir, { mediaDirs: [join(dir, 'media')] });
-        let staticDir: string | undefined;
+        let job: ReturnType<typeof builds.start> = null;
         if (input.build === true) {
-          try {
-            await run('npm', ['ci', '--no-audit', '--no-fund'], { cwd: outDir, timeout: 10 * 60_000 });
-            await run('npm', ['run', 'build'], { cwd: outDir, timeout: 10 * 60_000 });
-          } catch (e) {
-            const err = e as { stderr?: string; message: string };
-            throw new HttpError(
-              500,
-              msg('server.build', { detail: (err.stderr || err.message).slice(-600) }),
-            );
-          }
-          staticDir = inside(options.exportsDir, `${id}-${stamp}-static`);
-          await cp(join(outDir, 'dist'), staticDir, { recursive: true });
+          job = builds.start(id, outDir, inside(options.exportsDir, `${id}-${stamp}-static`));
+          if (!job) throw new HttpError(409, msg('server.building'));
         }
-        // Names of the downloadable archives (GET /api/exports/:name.tar.gz).
-        const download = (path?: string) => path?.slice(resolve(options.exportsDir).length + 1);
         send(201, {
           path: outDir,
           files: files.length,
-          staticPath: staticDir,
-          download: download(outDir),
-          staticDownload: download(staticDir),
+          download: downloadName(outDir),
+          ...(job && { build: publicJob(job) }),
           checks,
         });
         return true;
