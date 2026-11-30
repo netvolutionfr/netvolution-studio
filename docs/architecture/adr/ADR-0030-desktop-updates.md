@@ -1,6 +1,6 @@
 # ADR-0030 — Updates of the desktop application
 
-**Status:** Proposed · **Date:** 11/30/2026 · **Ref.:** CLAUDE §8, ADR-0015, ADR-0028, ADR-0029
+**Status:** Accepted on 11/30/2026 (not implemented yet) · **Date:** 11/30/2026 · **Ref.:** CLAUDE §8, ADR-0015, ADR-0028, ADR-0029
 
 ## Context
 
