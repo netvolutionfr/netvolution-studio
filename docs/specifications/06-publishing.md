@@ -3,7 +3,7 @@
 **Document:** `docs/specifications/06-publishing.md`
 **Version:** 1.0
 **Depends on:** `02-site-builder.md` (SB-10 static build, SB-11 checks), ADR-0014 (keys on the server side), ADR-0028
-**Decision:** [ADR-0029](../architecture/adr/ADR-0029-publishing.md) (accepted) · **Batch PU-A delivered**; PU-B to do
+**Decision:** [ADR-0029](../architecture/adr/ADR-0029-publishing.md) (accepted) · **Batches PU-A and PU-B delivered**
 
 ## 1. Starting point
 
@@ -50,14 +50,15 @@ The build runs entirely in the application, offline.
 
 ### PU-03 — ZIP of the static site
 
-- The static build can be downloaded as a **ZIP**, with `index.html` at the root of the archive (what Netlify Drop and hosting panels expect). The `.tar.gz` stays for the Astro sources.
+- The static build is offered as a **ZIP**, with `index.html` at the root of the archive (what Netlify Drop and hosting panels expect). The `.tar.gz` stays for the Astro sources.
+- **Desktop application:** the ZIP (and the sources) are saved with the system's *Save as* dialog, where the user chooses, then **Show in folder** reveals the file (ADR-0029 §5). The web version downloads them.
 - Paths inside the archive are relative, without `..`; the archive is written in the exports folder only (CLAUDE §8).
 - Written with `node:zlib` (deflate), without a dependency, unless the ADR's review shows a real need.
 
 ### PU-04 — Publishing targets
 
 - A project has zero or more **SFTP targets** (a target = a name and its settings, PU-05). The non-secret settings are saved with the project (`project.json`); the secret is in the keychain, under an id of the target.
-- A project archive, or a copy of the project folder, carries the targets **without their secrets**: on another machine, the secret is entered again.
+- Targets are saved in `publish.json` in the project folder. The project archive and site templates leave them out (a server address and an account are not shared with a template). A copy of the project folder or a duplicated project carries them **without their secrets**: the secret is entered again.
 - The interface never receives a secret back: it only sees "secret saved", and can replace or delete it. Deleting a target or a project deletes its secrets from the keychain.
 - Without a keychain available (Linux without Secret Service), publishing explains why and stays unavailable: no fallback in plain text.
 
@@ -74,7 +75,7 @@ The build runs entirely in the application, offline.
 - **Private key.** The key file stays where the user keeps it (its path is a setting); only its passphrase goes into the keychain. The path is checked (a readable regular file) and never served.
 - **Server identity.** On the first connection, the Studio shows the fingerprint of the server's key and asks the user to accept it (as `ssh` does); it is saved with the target. If it changes later, publishing stops with an explicit warning and nothing is sent.
 - **Test connection** button: connects, checks that `remotePath` exists and is writable, then disconnects, without sending anything.
-- **Sending.** Files are uploaded under a temporary name, then renamed, so that a visitor never gets a half-written file. Only new or modified files are sent, compared with the manifest of the previous publishing (`.ns-publish.json` in `remotePath`: path, size, SHA-256).
+- **Sending.** Files are uploaded under a temporary name, then renamed, so that a visitor never gets a half-written file (a transfer cut midway can leave a `*.ns-tmp-*` file, never served under the page's name). Only new or modified files are sent, compared with the manifest of the previous publishing (`.ns-publish.json` in `remotePath`: path, size, SHA-256).
 - **Deletions.** Files that are no longer in the site are **not** deleted by default. An option, with a confirmation that lists them, deletes them, only among the files listed in the manifest: the Studio never deletes a file it did not publish (other sites, the host's files, statistics).
 - **Paths.** Every remote path is built under `remotePath` from the paths of the static build (no `..`, no absolute path, no symbolic link followed).
 - **Progress** by files and bytes, cancellation, and a final report (sent, unchanged, deleted, errors).
@@ -87,14 +88,14 @@ The site URL (`settings.url`, used by the sitemap and absolute URLs) stays the u
 ### PU-07 — Interface
 
 - A **Publish** action next to the export: choice of the target, summary (server, folder, number of files, date of the last publishing), then progress and report.
-- Target list in the project settings: add, test, edit, delete.
+- Targets are managed in the Publish dialog itself: add, test, edit, delete (one place for the whole task).
 - Without the desktop application, the Publish action is absent; the export and the ZIP stay.
 - Everything through `t()` in both catalogs; user guide (new chapter: publish by SFTP, publish on Netlify with the ZIP; appendices A and B) and screenshots in both languages.
 
 ## 5. Acceptance
 
 - **PU-A:** on a machine without Node or npm, network cut, the desktop application builds the Atelier Nord demonstration site; the ZIP served by a plain static server gives the same pages as `npm run demo:site`. The fidelity bench stays green. The same ZIP deployed by hand on Netlify Drop gives a working site, 404 page and redirects included (manual check).
-- **PU-B:** against an SFTP server in a container (tests): first publishing, second publishing that sends only the modified file, refusal on a changed host key, deletion limited to the manifest, interrupted transfer that leaves no half-written file, refusal of a path outside `remotePath`. No secret in the project, the archive, the export, the logs or the API responses (test). Keychain access tested through a fake keychain; a manual check on macOS and Windows.
+- **PU-B:** against an SFTP server of the tests (in process, with `ssh2`): first publishing, second publishing that sends only the modified file, refusal on a changed host key, deletion limited to the manifest, interrupted transfer that leaves no half-written file, refusal of a path outside `remotePath`. No secret in the project, the archive, the export, the logs or the API responses (test). Keychain access tested through a fake keychain; a manual check on macOS and Windows.
 
 ## 6. Decisions
 

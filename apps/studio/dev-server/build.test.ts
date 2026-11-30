@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApi } from './api.ts';
+import type { Files } from './secrets.ts';
 
 // Static build in the background with bundled dependencies (PU-01) and ZIP (PU-03), against a fake
 // Astro: fast and offline. The real build is covered by `npm run demo:site`.
@@ -14,7 +15,7 @@ let dir = '';
 const servers: (() => void)[] = [];
 
 /** An API whose bundled `astro` writes a small site, after `delay` ms. */
-async function apiWith(name: string, delay: number) {
+async function apiWith(name: string, delay: number, files?: Files) {
   const deps = join(dir, name, 'node_modules');
   await mkdir(join(deps, 'astro/bin'), { recursive: true });
   await writeFile(
@@ -33,6 +34,7 @@ setTimeout(() => {
     mediaDirs: [join(repo, 'fixtures/media')],
     exportsDir: join(dir, name, 'exports'),
     buildDeps: deps,
+    ...(files && { files }),
   });
   const server = createServer((req, res) => api(req, res, () => res.writeHead(404).end()));
   await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok));
@@ -108,5 +110,62 @@ describe('static build (PU-01) and ZIP (PU-03)', () => {
     expect((await until(base, build.id)).state).toBe('cancelled');
     expect((await fetch(`${base}/api/builds/${build.id}`, { method: 'DELETE' })).status).toBe(403);
     expect((await fetch(`${base}/api/builds/0000000000000000`)).status).toBe(404);
+  });
+});
+
+describe('saving an export with the system dialog (desktop application)', () => {
+  it('writes the ZIP or the sources where the user chose; cancel writes nothing', async () => {
+    const answers: (string | null)[] = [];
+    const asked: string[] = [];
+    const revealed: string[] = [];
+    const files: Files = {
+      save: async (name) => {
+        asked.push(name);
+        return answers.shift() ?? null;
+      },
+      open: async () => null,
+      reveal: async (path) => void revealed.push(path),
+    };
+    const { base, exportBuild } = await apiWith('desktop', 0, files);
+    expect(await (await fetch(`${base}/api/desktop`)).json()).toEqual({ files: true });
+    const { path, build } = (await (await exportBuild()).json()) as { path: string; build: Job };
+    const job = await until(base, build.id);
+    const save = (name: string) =>
+      fetch(`${base}/api/exports/${name}/save`, { method: 'POST', headers: H, body: '{}' });
+
+    const zip = join(dir, 'chosen', 'my-site.zip');
+    await mkdir(join(dir, 'chosen'), { recursive: true });
+    answers.push(zip);
+    expect(await (await save(job.staticDownload as string)).json()).toEqual({ path: zip });
+    expect(asked[0]).toMatch(/\.zip$/);
+    execFileSync('unzip', ['-tq', zip]);
+    expect(execFileSync('unzip', ['-p', zip, 'index.html'], { encoding: 'utf8' })).toBe('<h1>Home</h1>');
+
+    const sources = join(dir, 'chosen', 'sources.tar.gz');
+    answers.push(sources);
+    await save(path.split(/[\\/]/).pop() as string);
+    expect(asked[1]).toMatch(/-sources\.tar\.gz$/);
+    const entries = execFileSync('tar', ['-tzf', sources], { encoding: 'utf8' });
+    expect(entries).toContain('package.json');
+    expect(entries).not.toContain('node_modules');
+
+    // Cancelled: nothing written, nothing to show.
+    expect(await (await save(job.staticDownload as string)).json()).toEqual({ path: null });
+    // Only a file the Studio saved can be shown.
+    const reveal = (p: string) =>
+      fetch(`${base}/api/desktop/reveal`, { method: 'POST', headers: H, body: JSON.stringify({ path: p }) });
+    expect((await reveal(zip)).status).toBe(200);
+    expect((await reveal('/etc/passwd')).status).toBe(404);
+    expect(revealed).toEqual([zip]);
+  });
+
+  it('does not exist without the desktop shell', async () => {
+    const { base, exportBuild } = await apiWith('web', 0);
+    expect(await (await fetch(`${base}/api/desktop`)).json()).toEqual({ files: false });
+    const { build } = (await (await exportBuild()).json()) as { build: Job };
+    const job = await until(base, build.id);
+    expect(
+      (await fetch(`${base}/api/exports/${job.staticDownload}/save`, { method: 'POST', headers: H })).status,
+    ).toBe(404);
   });
 });

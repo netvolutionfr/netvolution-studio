@@ -1,15 +1,18 @@
 import { registry } from '@ns/components';
 import { type Check, checkSite, t, tm } from '@ns/core';
-import { CircleAlert, Code, Download, PackageOpen, TriangleAlert } from 'lucide-react';
+import { CircleAlert, Code, Download, FolderOpen, PackageOpen, Save, TriangleAlert } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '../ui/index.ts';
 import {
   ApiError,
   type BuildJob,
   buildState,
+  desktopFiles,
   type ExportResult,
   exportAstro,
   listMediaSizes,
+  revealFile,
+  saveExport,
 } from './api.ts';
 import { useEditor, useStore } from './store.ts';
 
@@ -29,6 +32,21 @@ export function ExportDialog(props: { open: boolean; mode: 'site' | 'sources'; o
   const [error, setError] = useState<string | null>(null);
   const [job, setJob] = useState<BuildJob | null>(null);
   const site = props.mode === 'site';
+  // Desktop application: saved with the system dialog, where the user chooses (ADR-0029).
+  const [desktop, setDesktop] = useState(false);
+  const [saved, setSaved] = useState<string | null>(null);
+  useEffect(() => {
+    desktopFiles().then(setDesktop, () => setDesktop(false));
+  }, []);
+  const save = async (name: string) => {
+    setError(null);
+    try {
+      const path = await saveExport(name);
+      if (path) setSaved(path);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
   const building = job?.state === 'building';
 
   // Follows the static build until it ends.
@@ -47,6 +65,7 @@ export function ExportDialog(props: { open: boolean; mode: 'site' | 'sources'; o
     dialog.current?.showModal();
     setResult(null);
     setError(null);
+    setSaved(null);
     setChecks(null);
     setJob((j) => (j?.state === 'building' ? j : null));
     store.commit();
@@ -58,6 +77,7 @@ export function ExportDialog(props: { open: boolean; mode: 'site' | 'sources'; o
   const run = async () => {
     setBusy(true);
     setError(null);
+    setSaved(null);
     setJob(null);
     try {
       const exported = await exportAstro(store.getState().doc, site);
@@ -138,7 +158,7 @@ export function ExportDialog(props: { open: boolean; mode: 'site' | 'sources'; o
         <p className="export-result" role="status">
           {t('export.sources')}
           <code>{result.path}</code>
-          {result.download && (
+          {result.download && !desktop && (
             <>
               {' '}
               <a href={`./api/exports/${result.download}.tar.gz`} download>
@@ -154,9 +174,18 @@ export function ExportDialog(props: { open: boolean; mode: 'site' | 'sources'; o
           {job.log.length > 0 && <code>{job.log.at(-1)}</code>}
         </p>
       )}
-      {zip && (
+      {zip && !saved && (
         <p className="export-result" role="status">
           {t('export.siteReady')}
+        </p>
+      )}
+      {saved && (
+        <p className="export-result" role="status">
+          {t('export.saved')}
+          <code>{saved}</code>{' '}
+          <Button type="button" size="sm" icon={FolderOpen} onClick={() => void revealFile(saved)}>
+            {t('export.reveal')}
+          </Button>
         </p>
       )}
       {job?.state === 'cancelled' && <p role="status">{t('export.buildCancelled')}</p>}
@@ -180,12 +209,30 @@ export function ExportDialog(props: { open: boolean; mode: 'site' | 'sources'; o
             {t('export.cancelBuild')}
           </Button>
         )}
-        {zip ? (
+        {zip && desktop && job?.staticDownload ? (
+          <Button
+            type="button"
+            variant={saved ? 'default' : 'primary'}
+            icon={Save}
+            onClick={() => void save(job.staticDownload as string)}
+          >
+            {t('export.saveZip')}
+          </Button>
+        ) : zip ? (
           // A link styled as the primary button: the browser downloads the file.
           <a className="ui-button ui-primary ui-md" href={zip} download>
             <Download aria-hidden="true" size={16} />
             {t('export.downloadZip')}
           </a>
+        ) : !site && result?.download && desktop ? (
+          <Button
+            type="button"
+            variant={saved ? 'default' : 'primary'}
+            icon={Save}
+            onClick={() => void save(result.download as string)}
+          >
+            {t('export.saveSources')}
+          </Button>
         ) : (
           <Button
             type="button"

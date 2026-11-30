@@ -60,7 +60,7 @@ The Studio is young: some features of page builders do not exist yet, others are
 |---|---|
 | The export window does not keep the list of previous exports | Download the archives as soon as the export ends |
 | The Astro sources are a `.tar.gz` (the static site is a `.zip`) | macOS and Windows 11 open them; otherwise 7-Zip |
-| No automatic publishing to a host | Manual upload of the files (chapter [Publish and deliver](11-publish-and-deliver.md)) |
+| Publishing from the Studio by SFTP only, in the desktop application; no FTP, no Git, no host API | Netlify accepts the ZIP; elsewhere, manual upload (chapter [Publish and deliver](11-publish-and-deliver.md)) |
 | Sources changed by hand by a developer cannot be imported back | Decide who evolves the site: the Studio or the code |
 
 Is a limit often in your way? Report it: that is how the next changes are decided.

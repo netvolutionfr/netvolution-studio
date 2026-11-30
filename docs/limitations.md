@@ -74,6 +74,7 @@
 ## Desktop application (ADR-0028) and device preview (ADR-0027)
 
 - **Static build of an export** in the desktop application: offline, with the bundled dependencies and Node (ADR-0029); about 145 MB more in the installed application. Build jobs are kept in memory: they are lost when the application quits (the exported folders stay).
+- **Publishing by SFTP** (06-publishing.md): one publishing at a time per project, password or OpenSSH key; the key file is chosen by its path (no file picker). A cut transfer can leave a `*.ns-tmp-*` file on the server. Not tried yet against real hosts, nor with the Windows and Linux keychains.
 - **AI assistant** unavailable in the desktop application: no screen to enter a key yet.
 - **No automatic update**. macOS is signed and notarized; Windows and Linux are not signed, and not tried yet.
 - **Device preview**: view only (no selection or editing from the phone), over HTTP on the local network with a token. The phone must be on the same Wi-Fi as the computer. Reloading the Studio interrupts the live updates until the dialog is reopened.
