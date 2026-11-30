@@ -290,6 +290,10 @@ for (const doc of docs) {
         details.push(`- ${label} @${width} polices chargées : export ${fontsA} ; canvas ${fontsB}`);
       const ok = dom && !styles.length && pixels && scriptsOk && !a11y.length && overflow <= 0 && fontsOk;
       if (overflow > 0) details.push(`- ${label} @${width} : défilement horizontal de ${overflow}px`);
+      if (!scriptsOk)
+        details.push(
+          `- ${label} @${width} : ${scripts} <script> exporté(s), ${interactive ? 'au moins 1' : 'aucun'} attendu`,
+        );
       if (!ok) failures++;
       rows.push(
         `| ${label} | ${width} | ${dom ? 'identique' : '**différent**'} | ${styles.length}/${a.elements.length} | ${pixels ? 'identiques' : '**différents**'} | ${scripts} | ${a11y.length ? `**${a11y.map((v) => `${v.id} (${v.impact}, ${v.count})`).join(', ')}**` : 'aucune'} |`,
