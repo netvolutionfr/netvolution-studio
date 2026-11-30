@@ -1200,6 +1200,19 @@ aside.panel {
 .export-result code {
   word-break: break-all;
 }
+.export-build code {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.export-log {
+  max-height: 12em;
+  overflow: auto;
+  font-size: var(--text-xs, 0.75rem);
+  white-space: pre-wrap;
+  word-break: break-all;
+}
 .dialog-actions {
   display: flex;
   justify-content: flex-end;

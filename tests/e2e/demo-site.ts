@@ -308,8 +308,11 @@ try {
     fail(`erreurs bloquantes : ${warnings.join(' | ')}`);
   await dialog.getByLabel(/Construire aussi le site statique/).check();
   await dialog.getByRole('button', { name: 'Exporter', exact: true }).click();
+  // The static build runs in the background (PU-01): wait for its path, the second one listed.
   const result = dialog.locator('.export-result');
   await result
+    .locator('code')
+    .nth(1)
     .waitFor({ timeout: 10 * 60_000 })
     .catch(async () => fail(`export : ${await dialog.textContent()}`));
   const [sourcesDir, staticDir] = (await result.locator('code').allTextContents()).map((t) => t.trim()) as [
@@ -319,7 +322,7 @@ try {
   if (!staticDir) fail('build statique absent');
   results.push(
     `- Contrôles : 0 erreur, ${warnings.length} avertissement(s)${warnings.length ? ` (${warnings.join(' ; ')})` : ''}.`,
-    `- Sources Astro : \`${sourcesDir}\` ; site statique : \`${staticDir}\` (\`npm ci\` + \`astro build\` lancés par le Studio).`,
+    `- Sources Astro : \`${sourcesDir}\` ; site statique : \`${staticDir}\` (build Astro lancé par le Studio).`,
   );
 
   step('Arrêt du Studio, puis le site statique servi par un serveur HTTP quelconque');

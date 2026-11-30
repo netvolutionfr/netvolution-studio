@@ -14,7 +14,7 @@ Download the installer from the [releases page](https://github.com/netvolutionfr
 - **Windows**: run the `-setup.exe` (or the `.msi`). The installer is not signed yet: if Windows shows "Windows protected your PC", click **More info**, then **Run anyway**;
 - **Linux**: install the `.deb`, or make the `.AppImage` executable and open it.
 
-Your projects stay on your computer. To also build the **static site** of an export, [Node.js](https://nodejs.org) must be installed; exporting the Astro sources works without it.
+Your projects stay on your computer. Everything, including the **static site** build of an export, works in the application, without installing anything else and without an Internet connection.
 
 ## Step 1: create the project
 
@@ -104,10 +104,10 @@ Click **Save** at the top left, or press <kbd>⌘</kbd> <kbd>S</kbd>. The status
 
 **Blocking errors**, on the other hand, must be fixed before exporting (a linked page that no longer exists, for instance).
 
-3. Tick **Also build the static site**, then click **Export**. This may take a few minutes.
-4. Two **Download (.tar.gz)** links appear:
-   - the **Astro sources**, for a developer who would take the site over;
-   - the **static site**, the HTML, CSS and image files ready to upload to a host.
+3. Tick **Also build the static site**, then click **Export**. The build runs for a few seconds to a few minutes.
+4. Two download links appear:
+   - the **Astro sources** (.tar.gz), for a developer who would take the site over;
+   - the **static site** (.zip), the HTML, CSS and image files ready to upload to a host.
 
 The chapter [Publish and deliver](11-publish-and-deliver.md) explains going online.
 

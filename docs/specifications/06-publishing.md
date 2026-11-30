@@ -3,7 +3,7 @@
 **Document:** `docs/specifications/06-publishing.md`
 **Version:** 1.0
 **Depends on:** `02-site-builder.md` (SB-10 static build, SB-11 checks), ADR-0014 (keys on the server side), ADR-0028
-**Decision:** [ADR-0029](../architecture/adr/ADR-0029-publishing.md) (accepted) · **Not started**
+**Decision:** [ADR-0029](../architecture/adr/ADR-0029-publishing.md) (accepted) · **Batch PU-A delivered**; PU-B to do
 
 ## 1. Starting point
 
@@ -38,14 +38,14 @@ The build runs entirely in the application, offline.
 
 - **The export's dependencies are bundled.** The packages of `packages/export-astro/template/package-lock.json` are installed when the application is staged (`desktop/stage.ts`), for the platform of the installer (sharp and the bundlers have native binaries per system; each installer is built on its own system in CI).
 - **The build uses the bundled Node.** The server runs Astro's command with its own Node (`process.execPath`), not `npm`: no shell, no network, no `npm` in the `PATH`. The dependencies are linked into the export folder; the sources written for the user stay unchanged (`package.json` and lock pinned, README).
-- **The same versions** as the lock: a test checks that the bundled versions match `template/package-lock.json`.
+- **The same versions** as the lock: the staging installs them with `npm ci`, which fails if the lock and `package.json` disagree.
 - **Progress and cancellation.** The build leaves the HTTP request: it becomes a job (`queued`, `building`, `done`, `failed`, `cancelled`), followed by the interface, with its last log lines on failure. One build per project at a time.
 - **Repository and hosted instance:** unchanged behavior (`npm ci`) when the bundled dependencies are absent.
-- **Size:** about 150 MB more before compression (measured on an export's `node_modules`), to trim (development-only packages, type definitions) and to measure on each installer.
+- **Size:** 145 MB more before compression (measured on the staged application, macOS); not trimmed yet.
 
 ### PU-02 — Server files in the static build
 
-- The redirects files are copied into the static build: `_redirects` (Netlify, Cloudflare Pages) and `.htaccess` (Apache). Servers that do not read them ignore them; `nginx.conf` stays with the sources (it is not served).
+- The redirects files are written in `public/`, so the build copies them into the static site: `_redirects` (Netlify, Cloudflare Pages) and `.htaccess` (Apache), which also declares the 404 page (`ErrorDocument`), even without redirects. Servers that do not read them ignore them; `nginx.conf` stays with the sources in `redirects/` (it is not served).
 - The export's README and `redirects/README.md` are updated (no more copy by hand).
 
 ### PU-03 — ZIP of the static site

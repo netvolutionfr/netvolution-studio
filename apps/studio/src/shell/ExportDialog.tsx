@@ -3,12 +3,20 @@ import { type Check, checkSite, t, tm } from '@ns/core';
 import { CircleAlert, PackageOpen, TriangleAlert } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '../ui/index.ts';
-import { ApiError, type ExportResult, exportAstro, listMediaSizes } from './api.ts';
+import {
+  ApiError,
+  type BuildJob,
+  buildState,
+  type ExportResult,
+  exportAstro,
+  listMediaSizes,
+} from './api.ts';
 import { useEditor, useStore } from './store.ts';
 
 /**
  * Pre-export checks (SB-11) then export (SB-10): errors block, warnings are listed; optionally builds
- * the static site next to the Astro sources. The server runs the same checks again.
+ * the static site next to the Astro sources, in the background (PU-01), with its ZIP (PU-03). The
+ * server runs the same checks again.
  */
 export function ExportDialog(props: { open: boolean; onClose: () => void }) {
   const store = useStore();
@@ -19,6 +27,19 @@ export function ExportDialog(props: { open: boolean; onClose: () => void }) {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<ExportResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [job, setJob] = useState<BuildJob | null>(null);
+  const building = job?.state === 'building';
+
+  // Follows the static build until it ends.
+  useEffect(() => {
+    if (job?.state !== 'building') return;
+    const timer = setTimeout(() => {
+      buildState(job.id)
+        .then(setJob)
+        .catch((e) => setError(String(e)));
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, [job]);
 
   useEffect(() => {
     if (!props.open) return;
@@ -26,6 +47,7 @@ export function ExportDialog(props: { open: boolean; onClose: () => void }) {
     setResult(null);
     setError(null);
     setChecks(null);
+    setJob((j) => (j?.state === 'building' ? j : null));
     store.commit();
     listMediaSizes(doc.id)
       .catch(() => undefined)
@@ -36,7 +58,9 @@ export function ExportDialog(props: { open: boolean; onClose: () => void }) {
     setBusy(true);
     setError(null);
     try {
-      setResult(await exportAstro(store.getState().doc, build));
+      const exported = await exportAstro(store.getState().doc, build);
+      setResult(exported);
+      setJob(exported.build ?? null);
     } catch (e) {
       const err = e instanceof ApiError ? e : new ApiError(0, String(e));
       setError(err.message);
@@ -122,22 +146,35 @@ export function ExportDialog(props: { open: boolean; onClose: () => void }) {
               </a>
             </>
           )}
-          {result.staticPath && (
+          {job?.staticPath && (
             <>
               <br />
               {t('export.staticSite')}
-              <code>{result.staticPath}</code>
-              {result.staticDownload && (
+              <code>{job.staticPath}</code>
+              {job.staticDownload && (
                 <>
                   {' '}
-                  <a href={`./api/exports/${result.staticDownload}.tar.gz`} download>
-                    {t('export.download')}
+                  <a href={`./api/exports/${job.staticDownload}.zip`} download>
+                    {t('export.downloadZip')}
                   </a>
                 </>
               )}
             </>
           )}
         </p>
+      )}
+      {building && (
+        <p className="export-build" role="status">
+          {t('export.building')}
+          {job.log.length > 0 && <code>{job.log.at(-1)}</code>}
+        </p>
+      )}
+      {job?.state === 'cancelled' && <p role="status">{t('export.buildCancelled')}</p>}
+      {job?.state === 'failed' && (
+        <div className="field-error" role="alert">
+          <p>{t('export.buildFailed')}</p>
+          <pre className="export-log">{job.log.slice(-10).join('\n')}</pre>
+        </div>
       )}
       {error && (
         <p className="field-error" role="alert">
@@ -148,14 +185,19 @@ export function ExportDialog(props: { open: boolean; onClose: () => void }) {
         <Button type="button" onClick={() => dialog.current?.close()}>
           {t('export.close')}
         </Button>
+        {building && (
+          <Button type="button" onClick={() => void buildState(job.id, true).then(setJob)}>
+            {t('export.cancelBuild')}
+          </Button>
+        )}
         <Button
           type="button"
           variant="primary"
           icon={PackageOpen}
-          disabled={!checks || errors.length > 0 || busy}
+          disabled={!checks || errors.length > 0 || busy || building}
           onClick={() => void run()}
         >
-          {busy ? (build ? t('export.exportingWithBuild') : t('export.exporting')) : t('export.export')}
+          {busy ? t('export.exporting') : t('export.export')}
         </Button>
       </div>
     </dialog>
