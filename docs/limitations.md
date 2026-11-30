@@ -14,10 +14,10 @@
 
 ## Milestone 3 delivered
 
-- AI assistant (ADR-0014): single-turn proposals, reviewed as a diff without a preview in the canvas; quality not evaluated with a real model; quota counters in memory, without accounts; no streaming; real providers tested against fake servers.
+- AI assistant (ADR-0014): single-turn proposals, reviewed as a diff without a preview in the canvas; quality not evaluated with a real model; quota counters in memory, without accounts; no streaming; real providers tested against fake servers. The canvas selection reaches only the built-in assistant: a future automation interface (MCP) could expose it read-only to an external agent, the proposals still going through the commands, the diff and human approval.
 - Reusable components: parameters addressed by path (reordering a definition can move them), parameter list fixed at creation, update summarized without a detailed diff, saved sections specific to the project.
 - Services: operation log limited to the session (neither persisted nor recording undos); global diff for site-level fields (tokens, menus…).
-- Composition: handles and guides with the mouse only (the inspector fields cover the keyboard); no multiple selection or rotation handle.
+- Composition: handles and guides with the mouse only (the inspector fields cover the keyboard); no multiple selection (Shift+click, selection rectangle, select the siblings, then move, style or copy as a group) or rotation handle; no distance guides to the neighboring elements; the canvas only scales to fit, without zoom anchored on the pointer or panning. Multiple selection changes the selection model (one node today) and groups the commands into one transaction: an ADR first.
 - Animations: one set of hover/focus transitions per element (they now compose with transforms); the reduced motion simulated in the canvas does not cut CSS transitions; no curve editor or timeline.
 - Site templates: name and description entered through `prompt`, without a thumbnail; shared between installations by copying files.
 
