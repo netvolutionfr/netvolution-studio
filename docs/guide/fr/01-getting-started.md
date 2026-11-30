@@ -89,9 +89,9 @@ Cliquez sur **Enregistrer** en haut à gauche, ou appuyez sur <kbd>⌘</kbd> <kb
 
 > Le Studio n’enregistre pas automatiquement. Il vous prévient si vous fermez l’onglet avec des modifications non enregistrées.
 
-## Étape 8 : exporter le site
+## Étape 8 : télécharger le site
 
-1. Ouvrez le menu **⋯** (Plus d’actions), à côté du bouton Enregistrer, et choisissez **Exporter le site (Astro)…**.
+1. Ouvrez le menu **⋯** (Plus d’actions), à côté du bouton Enregistrer, et choisissez **Télécharger le site (ZIP)…**.
 2. Le Studio commence par des **contrôles avant export**.
 
 ![Les contrôles avant export : trois avertissements](images/export.png)
@@ -104,10 +104,8 @@ Les **avertissements** n’empêchent pas d’exporter, mais ils méritent votre
 
 Les **erreurs bloquantes**, elles, doivent être corrigées avant l’export (une page liée qui n’existe plus, par exemple).
 
-3. Cochez **Construire aussi le site statique**, puis cliquez sur **Exporter**. La construction dure de quelques secondes à quelques minutes.
-4. Deux liens de téléchargement apparaissent :
-   - les **sources Astro** (.tar.gz), pour un développeur qui voudrait reprendre le site ;
-   - le **site statique** (.zip), les fichiers HTML, CSS et images prêts à déposer chez un hébergeur.
+3. Cliquez sur **Préparer le ZIP**. Le Studio prépare le site en quelques secondes à quelques minutes, sans connexion Internet.
+4. Cliquez sur **Télécharger le ZIP** : il contient le site terminé, les pages, images et fichiers prêts à déposer chez un hébergeur.
 
 Le chapitre [Publier et livrer](11-publish-and-deliver.md) explique la mise en ligne.
 

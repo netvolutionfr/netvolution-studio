@@ -300,29 +300,25 @@ try {
     results.push('- Modèle de site écrit : `templates/atelier-nord.json`.');
   }
   await page.getByRole('button', { name: 'Plus d’actions' }).click();
-  await page.getByRole('menuitem', { name: 'Exporter le site (Astro)…' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Exporter le site' });
+  await page.getByRole('menuitem', { name: 'Télécharger le site (ZIP)…' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Télécharger le site' });
   await dialog.getByText('Contrôles avant export').waitFor({ timeout: 5000 });
   const warnings = await dialog.locator('.checks li').allTextContents();
   if (await dialog.getByText(/erreur\(s\) bloquante/).count())
     fail(`erreurs bloquantes : ${warnings.join(' | ')}`);
-  await dialog.getByLabel(/Construire aussi le site statique/).check();
-  await dialog.getByRole('button', { name: 'Exporter', exact: true }).click();
-  // The static build runs in the background (PU-01): wait for its path, the second one listed.
-  const result = dialog.locator('.export-result');
-  await result
-    .locator('code')
-    .nth(1)
+  await dialog.getByRole('button', { name: 'Préparer le ZIP' }).click();
+  // The static build runs in the background (PU-01); the ZIP link appears when it is done.
+  const zipLink = dialog.getByRole('link', { name: 'Télécharger le ZIP' });
+  await zipLink
     .waitFor({ timeout: 10 * 60_000 })
     .catch(async () => fail(`export : ${await dialog.textContent()}`));
-  const [sourcesDir, staticDir] = (await result.locator('code').allTextContents()).map((t) => t.trim()) as [
-    string,
-    string,
-  ];
-  if (!staticDir) fail('build statique absent');
+  const zipName = /\/api\/exports\/(.+)\.zip$/.exec((await zipLink.getAttribute('href')) ?? '')?.[1];
+  if (!zipName) fail('ZIP du site absent');
+  const staticDir = join(work, 'exports', zipName as string);
+  const sourcesDir = staticDir.replace(/-static$/, '');
   results.push(
     `- Contrôles : 0 erreur, ${warnings.length} avertissement(s)${warnings.length ? ` (${warnings.join(' ; ')})` : ''}.`,
-    `- Sources Astro : \`${sourcesDir}\` ; site statique : \`${staticDir}\` (build Astro lancé par le Studio).`,
+    `- Sources Astro : \`${sourcesDir}\` ; site statique : \`${staticDir}\` (préparé par le Studio, téléchargeable en ZIP).`,
   );
 
   step('Arrêt du Studio, puis le site statique servi par un serveur HTTP quelconque');

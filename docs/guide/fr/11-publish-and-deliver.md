@@ -16,21 +16,20 @@ Le Studio ne met pas le site en ligne lui-même : il **exporte** des fichiers, q
 
 Les contrôles du Studio vérifient une bonne partie de cette liste, pas toute : le responsive et la qualité des textes restent votre regard.
 
-## Exporter
+## Télécharger le site
 
-1. Menu **⋯** (Plus d’actions) > **Exporter le site (Astro)…**
-2. Lisez les **Contrôles avant export**. Les **erreurs bloquantes** empêchent l’export (une page d’accueil non publiée, un lien vers une page non publiée, un média introuvable) ; les **avertissements** le permettent. Cliquez sur une ligne pour aller à l’élément concerné, corrigez, puis rouvrez l’export.
-3. Cochez **Construire aussi le site statique** : c’est lui que l’on met en ligne. Dans l’application de bureau, la construction ne demande ni Node.js ni connexion Internet ; elle prend de quelques secondes à quelques minutes. Sa progression s’affiche dans la fenêtre, et **Annuler le build** l’arrête.
-4. Cliquez sur **Exporter**.
+1. Menu **⋯** (Plus d’actions) > **Télécharger le site (ZIP)…**
+2. Lisez les **Contrôles avant export**. Les **erreurs bloquantes** empêchent le téléchargement (une page d’accueil non publiée, un lien vers une page non publiée, un média introuvable) ; les **avertissements** le permettent. Cliquez sur une ligne pour aller à l’élément concerné, corrigez, puis rouvrez la fenêtre.
+3. Cliquez sur **Préparer le ZIP**. Dans l’application de bureau, cela ne demande ni Node.js ni connexion Internet ; comptez de quelques secondes à quelques minutes. La progression s’affiche dans la fenêtre, et **Annuler** l’arrête.
+4. Cliquez sur **Télécharger le ZIP**.
 
-![Le résultat d’un export : les sources Astro, avec leur lien de téléchargement](images/export-result.png)
+Le ZIP est le site terminé : les pages HTML, le CSS, les images optimisées, le `sitemap.xml`, le `robots.txt`, la page `404.html` et les redirections. C’est lui que l’on dépose chez l’hébergeur.
 
-Le résultat propose un ou deux liens de téléchargement :
+### Pour un développeur : les sources Astro
 
-| Archive | Contenu | Pour qui |
-|---|---|---|
-| **Site statique** (.zip) | Les pages HTML, le CSS, les images optimisées, le `sitemap.xml`, le `robots.txt`, la page `404.html` et les redirections | L’hébergeur : c’est le site |
-| **Sources Astro** (.tar.gz) | Le projet complet, lisible et documenté | Un développeur, pour reprendre ou faire évoluer le site sans le Studio |
+Menu **⋯** > **Exporter pour un développeur (sources Astro)…** produit le code source du site, lisible et documenté, pour un développeur qui reprend ou fait évoluer le site sans le Studio. Vous n’en avez pas besoin pour mettre le site en ligne.
+
+![L’export pour un développeur : les sources Astro, avec leur lien de téléchargement](images/export-result.png)
 
 Ignorez le chemin affiché à côté (il désigne le dossier sur le serveur du Studio). **Téléchargez tout de suite** : la fenêtre d’export ne garde pas la liste des exports précédents. Chaque export est un instantané daté : réexporter ne modifie pas un export précédent.
 

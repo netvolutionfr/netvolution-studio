@@ -89,9 +89,9 @@ Click **Save** at the top left, or press <kbd>⌘</kbd> <kbd>S</kbd>. The status
 
 > The Studio does not save automatically. It warns you if you close the tab with unsaved changes.
 
-## Step 8: export the site
+## Step 8: download the site
 
-1. Open the **⋯** menu (More actions), next to the Save button, and choose **Export site (Astro)…**.
+1. Open the **⋯** menu (More actions), next to the Save button, and choose **Download the site (ZIP)…**.
 2. The Studio starts with the **pre-export checks**.
 
 ![The pre-export checks: three warnings](images/export.png)
@@ -104,10 +104,8 @@ Click **Save** at the top left, or press <kbd>⌘</kbd> <kbd>S</kbd>. The status
 
 **Blocking errors**, on the other hand, must be fixed before exporting (a linked page that no longer exists, for instance).
 
-3. Tick **Also build the static site**, then click **Export**. The build runs for a few seconds to a few minutes.
-4. Two download links appear:
-   - the **Astro sources** (.tar.gz), for a developer who would take the site over;
-   - the **static site** (.zip), the HTML, CSS and image files ready to upload to a host.
+3. Click **Prepare the ZIP**. The Studio prepares the site in a few seconds to a few minutes, without an Internet connection.
+4. Click **Download the ZIP**: it contains the finished site, the pages, images and files ready to upload to a host.
 
 The chapter [Publish and deliver](11-publish-and-deliver.md) explains going online.
 

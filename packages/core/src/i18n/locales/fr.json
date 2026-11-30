@@ -91,11 +91,12 @@
     "exportArchive": "Exporter l’archive (site et médias)",
     "archiveUnsaved": "L’archive contient la version enregistrée. Continuer sans enregistrer ?",
     "saveAsTemplate": "Enregistrer comme modèle de site…",
-    "exportSite": "Exporter le site (Astro)…",
     "closeMessage": "Fermer le message",
     "failed": "Échec : {{message}}",
     "overwrite": "Écraser la version du serveur",
-    "retry": "Réessayer"
+    "retry": "Réessayer",
+    "downloadSite": "Télécharger le site (ZIP)…",
+    "exportSources": "Exporter pour un développeur (sources Astro)…"
   },
   "projects": {
     "missingMedia_one": "{{count}} média référencé introuvable : image à remplacer.",
@@ -138,7 +139,6 @@
     "security": "Toute personne de ce réseau qui a ce code peut voir le projet, jusqu’à l’arrêt du partage."
   },
   "export": {
-    "title": "Exporter le site",
     "checking": "Contrôles en cours…",
     "checks": "Contrôles avant export",
     "noProblem": "Aucun problème détecté.",
@@ -148,19 +148,23 @@
     "warnings_one": "{{count}} avertissement",
     "warnings_other": "{{count}} avertissements",
     "warningsHint": " : l'export reste possible.",
-    "build": "Construire aussi le site statique (une à quelques minutes)",
     "sources": "Sources Astro : ",
-    "download": "Télécharger (.tar.gz)",
-    "staticSite": "Site statique, prêt à héberger : ",
-    "downloadZip": "Télécharger (.zip)",
-    "building": "Construction du site statique…",
-    "cancelBuild": "Annuler le build",
-    "buildFailed": "Échec du build statique. Dernières lignes :",
-    "buildCancelled": "Build statique annulé.",
+    "download": "Télécharger les sources (.tar.gz)",
+    "downloadZip": "Télécharger le ZIP",
+    "building": "Préparation du site…",
+    "cancelBuild": "Annuler",
+    "buildFailed": "La préparation du site a échoué. Dernières lignes :",
+    "buildCancelled": "Préparation annulée.",
     "failed": "Échec : {{message}}",
     "close": "Fermer",
     "exporting": "Export…",
-    "export": "Exporter"
+    "export": "Exporter",
+    "siteTitle": "Télécharger le site",
+    "siteIntro": "Un ZIP du site terminé : les pages, images et fichiers à déposer chez votre hébergeur, ou sur Netlify.",
+    "sourcesTitle": "Exporter pour un développeur",
+    "sourcesIntro": "Le code source du site (un projet Astro), pour un développeur qui reprend le site sans le Studio. Pour mettre le site en ligne, utilisez plutôt Télécharger le site (ZIP).",
+    "prepareSite": "Préparer le ZIP",
+    "siteReady": "Le site est prêt."
   },
   "pages": {
     "add": "Ajouter une page",

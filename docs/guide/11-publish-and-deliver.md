@@ -16,23 +16,22 @@ The Studio does not put the site online itself: it **exports** files, which are 
 
 The Studio's checks cover a good part of this list, not all of it: responsive behavior and the quality of the texts remain your judgment.
 
-## Exporting
+## Downloading the site
 
-1. **⋯** menu (More actions) > **Export site (Astro)…**
-2. Read the **Pre-export checks**. **Blocking errors** prevent the export (an unpublished home page, a link to an unpublished page, a missing media file); **warnings** allow it. Click a line to go to the element concerned, fix it, then reopen the export.
-3. Tick **Also build the static site**: that is what goes online. In the desktop application, the build needs neither Node.js nor an Internet connection; it takes a few seconds to a few minutes. Its progress shows in the window, and **Cancel the build** stops it.
-4. Click **Export**.
+1. **⋯** menu (More actions) > **Download the site (ZIP)…**
+2. Read the **Pre-export checks**. **Blocking errors** prevent the download (an unpublished home page, a link to an unpublished page, a missing media file); **warnings** allow it. Click a line to go to the element concerned, fix it, then reopen the window.
+3. Click **Prepare the ZIP**. In the desktop application, this needs neither Node.js nor an Internet connection; it takes a few seconds to a few minutes. Its progress shows in the window, and **Cancel** stops it.
+4. Click **Download the ZIP**.
 
-![The result of an export: the Astro sources, with their download link](images/export-result.png)
+The ZIP is the finished site: the HTML pages, the CSS, the optimized images, the `sitemap.xml`, the `robots.txt`, the `404.html` page and the redirects. That is what goes to the host.
 
-The result offers one or two download links:
+### For a developer: the Astro sources
 
-| Archive | Content | For whom |
-|---|---|---|
-| **Static site** (.zip) | The HTML pages, the CSS, the optimized images, the `sitemap.xml`, the `robots.txt`, the `404.html` page and the redirects | The host: it is the site |
-| **Astro sources** (.tar.gz) | The complete project, readable and documented | A developer, to take the site over or evolve it without the Studio |
+**⋯** menu > **Export for a developer (Astro sources)…** produces the site's source code, readable and documented, for a developer who takes the site over or evolves it without the Studio. You do not need it to put the site online.
 
-Ignore the path shown next to it (it designates the folder on the Studio's server). **Download right away**: the export window does not keep the list of previous exports. Each export is a dated snapshot: exporting again does not change a previous export.
+![The export for a developer: the Astro sources, with their download link](images/export-result.png)
+
+Ignore the path shown (it designates the folder on the Studio's server). **Download right away**: the export window does not keep the list of previous exports. Each export is a dated snapshot: exporting again does not change a previous export.
 
 ### Opening the archives
 

@@ -1,6 +1,6 @@
 import { registry } from '@ns/components';
 import { type Check, checkSite, t, tm } from '@ns/core';
-import { CircleAlert, PackageOpen, TriangleAlert } from 'lucide-react';
+import { CircleAlert, Code, Download, PackageOpen, TriangleAlert } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '../ui/index.ts';
 import {
@@ -14,20 +14,21 @@ import {
 import { useEditor, useStore } from './store.ts';
 
 /**
- * Pre-export checks (SB-11) then export (SB-10): errors block, warnings are listed; optionally builds
- * the static site next to the Astro sources, in the background (PU-01), with its ZIP (PU-03). The
- * server runs the same checks again.
+ * Pre-export checks (SB-11) then export (SB-10); errors block, warnings are listed, and the server runs
+ * the same checks again. Two uses:
+ * - `site`: the finished site as a ZIP, for anyone (static build in the background, PU-01, PU-03);
+ * - `sources`: the Astro project, for a developer who takes the site over.
  */
-export function ExportDialog(props: { open: boolean; onClose: () => void }) {
+export function ExportDialog(props: { open: boolean; mode: 'site' | 'sources'; onClose: () => void }) {
   const store = useStore();
   const doc = useEditor((s) => s.doc);
   const dialog = useRef<HTMLDialogElement>(null);
   const [checks, setChecks] = useState<Check[] | null>(null);
-  const [build, setBuild] = useState(false);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<ExportResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [job, setJob] = useState<BuildJob | null>(null);
+  const site = props.mode === 'site';
   const building = job?.state === 'building';
 
   // Follows the static build until it ends.
@@ -57,8 +58,9 @@ export function ExportDialog(props: { open: boolean; onClose: () => void }) {
   const run = async () => {
     setBusy(true);
     setError(null);
+    setJob(null);
     try {
-      const exported = await exportAstro(store.getState().doc, build);
+      const exported = await exportAstro(store.getState().doc, site);
       setResult(exported);
       setJob(exported.build ?? null);
     } catch (e) {
@@ -95,6 +97,7 @@ export function ExportDialog(props: { open: boolean; onClose: () => void }) {
       ))}
     </ul>
   );
+  const zip = job?.state === 'done' && job.staticDownload ? `./api/exports/${job.staticDownload}.zip` : null;
 
   return (
     <dialog
@@ -103,7 +106,8 @@ export function ExportDialog(props: { open: boolean; onClose: () => void }) {
       onClose={props.onClose}
       aria-labelledby="export-title"
     >
-      <h2 id="export-title">{t('export.title')}</h2>
+      <h2 id="export-title">{site ? t('export.siteTitle') : t('export.sourcesTitle')}</h2>
+      <p className="hint">{site ? t('export.siteIntro') : t('export.sourcesIntro')}</p>
       {!checks ? (
         <p>{t('export.checking')}</p>
       ) : (
@@ -130,11 +134,7 @@ export function ExportDialog(props: { open: boolean; onClose: () => void }) {
           )}
         </>
       )}
-      <label className="field-check">
-        <input type="checkbox" checked={build} onChange={(e) => setBuild(e.target.checked)} />
-        {t('export.build')}
-      </label>
-      {result && (
+      {!site && result && (
         <p className="export-result" role="status">
           {t('export.sources')}
           <code>{result.path}</code>
@@ -146,27 +146,17 @@ export function ExportDialog(props: { open: boolean; onClose: () => void }) {
               </a>
             </>
           )}
-          {job?.staticPath && (
-            <>
-              <br />
-              {t('export.staticSite')}
-              <code>{job.staticPath}</code>
-              {job.staticDownload && (
-                <>
-                  {' '}
-                  <a href={`./api/exports/${job.staticDownload}.zip`} download>
-                    {t('export.downloadZip')}
-                  </a>
-                </>
-              )}
-            </>
-          )}
         </p>
       )}
       {building && (
         <p className="export-build" role="status">
           {t('export.building')}
           {job.log.length > 0 && <code>{job.log.at(-1)}</code>}
+        </p>
+      )}
+      {zip && (
+        <p className="export-result" role="status">
+          {t('export.siteReady')}
         </p>
       )}
       {job?.state === 'cancelled' && <p role="status">{t('export.buildCancelled')}</p>}
@@ -190,15 +180,23 @@ export function ExportDialog(props: { open: boolean; onClose: () => void }) {
             {t('export.cancelBuild')}
           </Button>
         )}
-        <Button
-          type="button"
-          variant="primary"
-          icon={PackageOpen}
-          disabled={!checks || errors.length > 0 || busy || building}
-          onClick={() => void run()}
-        >
-          {busy ? t('export.exporting') : t('export.export')}
-        </Button>
+        {zip ? (
+          // A link styled as the primary button: the browser downloads the file.
+          <a className="ui-button ui-primary ui-md" href={zip} download>
+            <Download aria-hidden="true" size={16} />
+            {t('export.downloadZip')}
+          </a>
+        ) : (
+          <Button
+            type="button"
+            variant="primary"
+            icon={site ? PackageOpen : Code}
+            disabled={!checks || errors.length > 0 || busy || building}
+            onClick={() => void run()}
+          >
+            {busy ? t('export.exporting') : site ? t('export.prepareSite') : t('export.export')}
+          </Button>
+        )}
       </div>
     </dialog>
   );
