@@ -51,6 +51,17 @@ for (const p of [
   cpSync(join(repo, p), join(app, p), { recursive: true });
 cpSync(join(import.meta.dirname, 'resolve-ns.mjs'), join(app, 'resolve-ns.mjs'));
 
+// Dependencies of the export, for this platform (native binaries of sharp and the bundlers): the
+// static build runs offline with the bundled Node (06-publishing.md PU-01, ADR-0029). `npm ci` installs
+// exactly the template's lock.
+const deps = join(app, 'export-deps');
+mkdirSync(deps, { recursive: true });
+for (const f of ['package.json', 'package-lock.json'])
+  cpSync(join(repo, 'packages/export-astro/template', f), join(deps, f));
+npm(['ci', '--no-audit', '--no-fund'], deps);
+// File watching of `astro dev` only: the build does not need it, and an unsigned binary less to notarize.
+rmSync(join(deps, 'node_modules/fsevents'), { recursive: true, force: true });
+
 const triple = /host: (\S+)/.exec(execFileSync('rustc', ['-vV'], { encoding: 'utf8' }))?.[1];
 const ext = process.platform === 'win32' ? '.exe' : '';
 mkdirSync(join(tauri, 'binaries'), { recursive: true });

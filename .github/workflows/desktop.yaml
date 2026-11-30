@@ -112,6 +112,28 @@ jobs:
           } >> "$GITHUB_ENV"
       - run: npm run stage
         working-directory: desktop
+      # The native modules of the bundled build dependencies (sharp, libvips, Astro's compiler…; ADR-0029)
+      # are loaded by the signed Node: notarization requires them signed with the same Developer ID, the
+      # hardened runtime and a secure timestamp. Tauri only signs the executable and the sidecar.
+      - name: Sign the native modules of the bundled dependencies (macOS)
+        if: runner.os == 'macOS' && env.APPLE_CERTIFICATE != ''
+        shell: bash
+        run: |
+          keychain="$RUNNER_TEMP/natives.keychain-db"
+          password="$(openssl rand -hex 16)"
+          printf '%s' "$APPLE_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" > /dev/null
+          rm "$RUNNER_TEMP/certificate.p12"
+          # codesign only finds identities in the keychains of the search list.
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          identity="$(security find-identity -v -p codesigning "$keychain" | grep 'Developer ID Application' | head -1 | awk '{print $2}')"
+          find desktop/src-tauri/resources/app \( -name '*.node' -o -name '*.dylib' \) -type f -print0 |
+            xargs -0 -n 1 codesign --force --options runtime --timestamp --keychain "$keychain" --sign "$identity"
+          security delete-keychain "$keychain"
       - uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # action-v1.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
