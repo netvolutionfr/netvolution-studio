@@ -21,13 +21,13 @@ The Studio's checks cover a good part of this list, not all of it: responsive be
 1. **⋯** menu (More actions) > **Download the site (ZIP)…**
 2. Read the **Pre-export checks**. **Blocking errors** prevent the download (an unpublished home page, a link to an unpublished page, a missing media file); **warnings** allow it. Click a line to go to the element concerned, fix it, then reopen the window.
 3. Click **Prepare the ZIP**. In the desktop application, this needs neither Node.js nor an Internet connection; it takes a few seconds to a few minutes. Its progress shows in the window, and **Cancel** stops it.
-4. Click **Download the ZIP**.
+4. Click **Save the ZIP…** and choose where to save it, then **Show in folder** to find it. (In the web version of the Studio: **Download the ZIP**.)
 
 The ZIP is the finished site: the HTML pages, the CSS, the optimized images, the `sitemap.xml`, the `robots.txt`, the `404.html` page and the redirects. That is what goes to the host.
 
 ### For a developer: the Astro sources
 
-**⋯** menu > **Export for a developer (Astro sources)…** produces the site's source code, readable and documented, for a developer who takes the site over or evolves it without the Studio. You do not need it to put the site online.
+**⋯** menu > **Export for a developer (Astro sources)…** produces the site's source code (**Save the sources…** once exported), readable and documented, for a developer who takes the site over or evolves it without the Studio. You do not need it to put the site online.
 
 ![The export for a developer: the Astro sources, with their download link](images/export-result.png)
 

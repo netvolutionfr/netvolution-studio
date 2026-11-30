@@ -334,3 +334,14 @@ export const publishState = async (id: string, cancel = false) =>
   (await (
     await call(`./api/publishes/${id}`, cancel ? { method: 'DELETE', headers: HEADERS } : {})
   ).json()) as PublishJob;
+
+/** Desktop application: system file dialogs (ADR-0029). Elsewhere, exports are downloaded. */
+export const desktopFiles = async () =>
+  ((await (await call('./api/desktop')).json()) as { files: boolean }).files;
+/** Saves an export (its folder name) where the user chooses; null when the dialog is cancelled. */
+export const saveExport = async (name: string) =>
+  (await postJson<{ path: string | null }>(`./api/exports/${name}/save`)).path;
+/** Shows a saved file in the Finder or the Explorer. */
+export const revealFile = (path: string) => postJson<unknown>('./api/desktop/reveal', { path });
+/** A private key file chosen in the system dialog; null when cancelled. */
+export const pickKeyFile = async () => (await postJson<{ path: string | null }>('./api/desktop/key')).path;

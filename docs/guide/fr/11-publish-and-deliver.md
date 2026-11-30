@@ -21,13 +21,13 @@ Les contrôles du Studio vérifient une bonne partie de cette liste, pas toute :
 1. Menu **⋯** (Plus d’actions) > **Télécharger le site (ZIP)…**
 2. Lisez les **Contrôles avant export**. Les **erreurs bloquantes** empêchent le téléchargement (une page d’accueil non publiée, un lien vers une page non publiée, un média introuvable) ; les **avertissements** le permettent. Cliquez sur une ligne pour aller à l’élément concerné, corrigez, puis rouvrez la fenêtre.
 3. Cliquez sur **Préparer le ZIP**. Dans l’application de bureau, cela ne demande ni Node.js ni connexion Internet ; comptez de quelques secondes à quelques minutes. La progression s’affiche dans la fenêtre, et **Annuler** l’arrête.
-4. Cliquez sur **Télécharger le ZIP**.
+4. Cliquez sur **Enregistrer le ZIP…** et choisissez où l’enregistrer, puis **Afficher dans le dossier** pour le retrouver. (Dans la version web du Studio : **Télécharger le ZIP**.)
 
 Le ZIP est le site terminé : les pages HTML, le CSS, les images optimisées, le `sitemap.xml`, le `robots.txt`, la page `404.html` et les redirections. C’est lui que l’on dépose chez l’hébergeur.
 
 ### Pour un développeur : les sources Astro
 
-Menu **⋯** > **Exporter pour un développeur (sources Astro)…** produit le code source du site, lisible et documenté, pour un développeur qui reprend ou fait évoluer le site sans le Studio. Vous n’en avez pas besoin pour mettre le site en ligne.
+Menu **⋯** > **Exporter pour un développeur (sources Astro)…** produit le code source du site (**Enregistrer les sources…** une fois exporté), lisible et documenté, pour un développeur qui reprend ou fait évoluer le site sans le Studio. Vous n’en avez pas besoin pour mettre le site en ligne.
 
 ![L’export pour un développeur : les sources Astro, avec leur lien de téléchargement](images/export-result.png)
 

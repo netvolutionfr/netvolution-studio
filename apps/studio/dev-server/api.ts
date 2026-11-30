@@ -3,9 +3,11 @@
 // Not a production backend.
 import { spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
-import { copyFile, cp, mkdir, readdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
+import { createWriteStream } from 'node:fs';
+import { copyFile, cp, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { join, resolve, sep } from 'node:path';
+import { dirname, isAbsolute, join, resolve, sep } from 'node:path';
+import { finished } from 'node:stream/promises';
 import { registry } from '@ns/components/definitions';
 import {
   AiError,
@@ -36,7 +38,7 @@ import {
   TARGET_ID,
   testTarget,
 } from './publish.ts';
-import type { Secrets } from './secrets.ts';
+import type { Files, Secrets } from './secrets.ts';
 
 export type ApiOptions = {
   /** Projects: <dataDir>/projects/<id>/{site.json,media/}; deleted projects: <dataDir>/trash/. */
@@ -64,6 +66,8 @@ export type ApiOptions = {
   buildDeps?: string;
   /** System keychain of the desktop application (ADR-0029): SFTP publishing only exists with it. */
   secrets?: Secrets;
+  /** System file dialogs of the desktop application: saving an export where the user chooses. */
+  files?: Files;
 };
 
 type PublishJob = {
@@ -220,6 +224,17 @@ export function createApi(options: ApiOptions) {
     },
   );
   const builds = createBuilds({ deps: options.buildDeps });
+  /** An export as a .tar.gz written to `to` (`-`: standard output); dependencies and caches left out. */
+  const tarArgs = (to: string, name: string, isStatic: boolean) => [
+    '-czf',
+    to,
+    ...['node_modules', '.astro', ...(isStatic ? [] : [`${name}/dist`])].map((e) => `--exclude=${e}`),
+    '-C',
+    options.exportsDir,
+    name,
+  ];
+  /** Files written where the user chose (desktop application): the only ones it may show. */
+  const savedFiles = new Set<string>();
   const publishes = new Map<string, PublishJob>();
   const publicPublish = ({ abort: _, ...job }: PublishJob) => job;
   const targetsFile = (id: string) => join(projectDir(id), 'publish.json');
@@ -539,15 +554,7 @@ export function createApi(options: ApiOptions) {
       const name = exported[1] as string;
       if (!(await stat(inside(options.exportsDir, name)).catch(() => null))?.isDirectory())
         throw new HttpError(404, msg('server.export'));
-      const excluded = ['node_modules', '.astro', ...(exported[2] ? [] : [`${name}/dist`])];
-      const tar = spawn('tar', [
-        '-czf',
-        '-',
-        ...excluded.map((e) => `--exclude=${e}`),
-        '-C',
-        options.exportsDir,
-        name,
-      ]);
+      const tar = spawn('tar', tarArgs('-', name, !!exported[2]));
       res.writeHead(200, {
         'content-type': 'application/gzip',
         'content-disposition': `attachment; filename="${name}.tar.gz"`,
@@ -571,6 +578,76 @@ export function createApi(options: ApiOptions) {
         'cache-control': 'no-store',
       });
       await writeZip(dir, res).catch(() => res.destroy());
+      return true;
+    }
+
+    // Desktop application: save an export where the user chooses, with the system dialog (ADR-0029).
+    if (url.pathname === '/api/desktop' && req.method === 'GET') {
+      send(200, { files: !!options.files });
+      return true;
+    }
+    const saving = /^\/api\/exports\/(([a-z0-9]+)-[0-9T-]{19}(-static)?)\/save$/.exec(url.pathname);
+    if (saving && req.method === 'POST') {
+      if (!options.files) throw new HttpError(404, msg('server.route'));
+      const [, name, id, isStatic] = saving as unknown as [string, string, string, string | undefined];
+      const dir = inside(options.exportsDir, name);
+      if (!(await stat(dir).catch(() => null))?.isDirectory()) throw new HttpError(404, msg('server.export'));
+      // Default file name: the project's name, as a file name.
+      const site = JSON.parse(await readSite(id).catch(() => '{}')) as { name?: string };
+      const base =
+        (site.name ?? '')
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '')
+          .slice(0, 60) || 'site';
+      const path = isStatic
+        ? await options.files.save(`${base}.zip`, 'ZIP', ['zip'])
+        : await options.files.save(`${base}-sources.tar.gz`, 'tar.gz', ['gz']);
+      if (!path) {
+        send(200, { path: null });
+        return true;
+      }
+      if (!isAbsolute(path)) throw new HttpError(400, msg('server.path'));
+      // Written next to the target under a temporary name, then renamed: never a half-written file.
+      const tmp = join(dirname(path), `.ns-tmp-${randomBytes(4).toString('hex')}`);
+      try {
+        if (isStatic) {
+          const out = createWriteStream(tmp);
+          await writeZip(dir, out);
+          await finished(out);
+        } else {
+          const tar = spawn('tar', tarArgs(tmp, name, false));
+          const code = await new Promise<number | null>((done) =>
+            tar.on('close', done).on('error', () => done(-1)),
+          );
+          if (code !== 0) throw new Error(`tar ${code}`);
+        }
+        await rename(tmp, path);
+      } catch (e) {
+        await rm(tmp, { force: true });
+        throw new HttpError(
+          500,
+          msg('server.saveFile', { detail: String((e as Error).message ?? e).slice(0, 200) }),
+        );
+      }
+      savedFiles.add(path);
+      send(200, { path });
+      return true;
+    }
+    if (url.pathname === '/api/desktop/reveal' && req.method === 'POST') {
+      const { path } = (await jsonBody(req)) as { path?: unknown };
+      if (!options.files || typeof path !== 'string' || !savedFiles.has(path))
+        throw new HttpError(404, msg('server.route'));
+      await options.files.reveal(path);
+      send(200, {});
+      return true;
+    }
+    // A private key file for an SFTP target (PU-05): its path, chosen in the system dialog.
+    if (url.pathname === '/api/desktop/key' && req.method === 'POST') {
+      if (!options.files) throw new HttpError(404, msg('server.route'));
+      send(200, { path: await options.files.open('', []) });
       return true;
     }
 

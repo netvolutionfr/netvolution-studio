@@ -1,15 +1,18 @@
 // Netvolution Studio desktop application (ADR-0028): starts the unchanged Studio server
 // (apps/studio/server.ts) with a bundled Node on a free local port, then points the window at it.
-// No IPC is exposed to the page. The server reaches the system keychain through this shell, over its
-// own stdin/stdout (ADR-0029): the publishing secrets never touch a file.
+// No IPC is exposed to the page. The server reaches the system keychain and the system file dialogs
+// through this shell, over its own stdin/stdout (ADR-0029): the publishing secrets never touch a file,
+// and the server only writes where the user chose.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use std::io::{BufRead, BufReader, Write};
 use std::net::{TcpListener, TcpStream};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use tauri::{Manager, RunEvent};
+use tauri::{AppHandle, Manager, RunEvent};
+use tauri_plugin_dialog::DialogExt;
+use tauri_plugin_opener::OpenerExt;
 
 struct Server(Mutex<Option<Child>>);
 
@@ -46,19 +49,68 @@ fn keychain(request: &serde_json::Value) -> serde_json::Value {
     }
 }
 
-/// Answers the server's keychain requests until it exits.
-fn serve_keychain(requests: ChildStdout, mut replies: ChildStdin) {
+/// System file dialogs (`save`, `open`) and showing a file in the Finder or Explorer (`reveal`). The
+/// dialog answers the chosen path, or null when the user cancels.
+fn files(app: &AppHandle, request: &serde_json::Value) -> serde_json::Value {
+    let id = request["id"].clone();
+    let text = |name: &str| request[name].as_str().unwrap_or_default().to_string();
+    let filter = |dialog: tauri_plugin_dialog::FileDialogBuilder<tauri::Wry>| {
+        let extensions: Vec<String> = request["extensions"]
+            .as_array()
+            .map(|a| a.iter().filter_map(|e| e.as_str().map(String::from)).collect())
+            .unwrap_or_default();
+        let refs: Vec<&str> = extensions.iter().map(String::as_str).collect();
+        let dialog = match app.get_webview_window("main") {
+            Some(window) => dialog.set_parent(&window),
+            None => dialog,
+        };
+        if refs.is_empty() { dialog } else { dialog.add_filter(text("filter"), &refs) }
+    };
+    let chosen = |path: Option<tauri_plugin_dialog::FilePath>| match path.map(|p| p.into_path()) {
+        Some(Ok(path)) => serde_json::Value::String(path.to_string_lossy().into_owned()),
+        _ => serde_json::Value::Null,
+    };
+    match request["op"].as_str() {
+        Some("save") => {
+            let path = filter(app.dialog().file().set_file_name(text("name"))).blocking_save_file();
+            serde_json::json!({ "id": id, "value": chosen(path) })
+        }
+        Some("open") => {
+            let path = filter(app.dialog().file()).blocking_pick_file();
+            serde_json::json!({ "id": id, "value": chosen(path) })
+        }
+        Some("reveal") => match app.opener().reveal_item_in_dir(text("path")) {
+            Ok(_) => serde_json::json!({ "id": id, "value": null }),
+            Err(e) => serde_json::json!({ "id": id, "error": e.to_string() }),
+        },
+        _ => serde_json::json!({ "id": id, "error": "unknown op" }),
+    }
+}
+
+/// Answers the server's requests until it exits. A file dialog waits for the user: it runs on its own
+/// thread, so that the keychain keeps answering meanwhile.
+fn serve(app: AppHandle, requests: ChildStdout, replies: ChildStdin) {
+    let replies = Arc::new(Mutex::new(replies));
+    let send = |replies: &Arc<Mutex<ChildStdin>>, reply: serde_json::Value| {
+        let mut out = replies.lock().unwrap();
+        let _ = writeln!(out, "{reply}").and_then(|_| out.flush());
+    };
     for line in BufReader::new(requests).lines().map_while(Result::ok) {
         let Ok(request) = serde_json::from_str::<serde_json::Value>(&line) else { continue };
-        let reply = keychain(&request);
-        if writeln!(replies, "{reply}").and_then(|_| replies.flush()).is_err() {
-            return;
+        match request["op"].as_str() {
+            Some("save" | "open" | "reveal") => {
+                let (app, replies) = (app.clone(), replies.clone());
+                std::thread::spawn(move || send(&replies, files(&app, &request)));
+            }
+            _ => send(&replies, keychain(&request)),
         }
     }
 }
 
 fn main() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             let started = Instant::now();
             let resources = app.path().resource_dir()?.join("app");
@@ -89,7 +141,8 @@ fn main() {
                 .spawn()?;
             let (requests, replies) = (child.stdout.take(), child.stdin.take());
             if let (Some(requests), Some(replies)) = (requests, replies) {
-                std::thread::spawn(move || serve_keychain(requests, replies));
+                let handle = app.handle().clone();
+                std::thread::spawn(move || serve(handle, requests, replies));
             }
             app.manage(Server(Mutex::new(Some(child))));
 

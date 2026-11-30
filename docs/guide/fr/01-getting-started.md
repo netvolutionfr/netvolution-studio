@@ -105,7 +105,7 @@ Les **avertissements** n’empêchent pas d’exporter, mais ils méritent votre
 Les **erreurs bloquantes**, elles, doivent être corrigées avant l’export (une page liée qui n’existe plus, par exemple).
 
 3. Cliquez sur **Préparer le ZIP**. Le Studio prépare le site en quelques secondes à quelques minutes, sans connexion Internet.
-4. Cliquez sur **Télécharger le ZIP** : il contient le site terminé, les pages, images et fichiers prêts à déposer chez un hébergeur.
+4. Cliquez sur **Enregistrer le ZIP…**, puis choisissez le dossier et le nom du fichier. Le ZIP contient le site terminé, les pages, images et fichiers prêts à déposer chez un hébergeur. **Afficher dans le dossier** l’ouvre dans le Finder ou l’Explorateur. (Dans la version web du Studio, le bouton est **Télécharger le ZIP**.)
 
 Le chapitre [Publier et livrer](11-publish-and-deliver.md) explique la mise en ligne.
 

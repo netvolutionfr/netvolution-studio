@@ -11,6 +11,7 @@ import {
   listTargets,
   type PublishJob,
   type PublishPlan,
+  pickKeyFile,
   planPublish,
   publishState,
   type SftpTarget,
@@ -199,7 +200,30 @@ export function PublishDialog(props: { open: boolean; onClose: () => void }) {
               </select>
             </span>
           </label>
-          {draft.auth === 'key' && field('keyPath', t('publish.keyPath'))}
+          {draft.auth === 'key' && (
+            <label className="field">
+              <span className="field-label">{t('publish.keyPath')}</span>
+              <span className="field-control">
+                <input
+                  type="text"
+                  value={draft.keyPath ?? ''}
+                  onChange={(e) => setDraft({ ...draft, keyPath: e.target.value })}
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() =>
+                    void act(async () => {
+                      const path = await pickKeyFile();
+                      if (path) setDraft((d) => d && { ...d, keyPath: path });
+                    })
+                  }
+                >
+                  {t('publish.chooseKey')}
+                </Button>
+              </span>
+            </label>
+          )}
           <label className="field">
             <span className="field-label">
               {draft.auth === 'key' ? t('publish.passphrase') : t('publish.password')}

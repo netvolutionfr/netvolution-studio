@@ -47,6 +47,15 @@ key is checked against the fingerprint the user accepted (first connection) and 
 The hosted instance does not publish: a shared server would open outbound connections to addresses
 entered by its users (risk of reaching its internal network) and hold the secrets of several people.
 
+### 5. Files saved where the user chooses
+
+Downloading a file in the webview gives no feedback and writes to the Downloads folder. In the
+desktop application, the server asks the shell, over the same channel, for the system dialogs
+(`tauri-plugin-dialog`: *Save as*, *Open* for an SFTP key file) and to show a saved file
+(`tauri-plugin-opener`). The server writes only to the path returned by the dialog, under a temporary
+name then renamed, and only shows files it saved. The page still gets no IPC: opening these plugins to
+it would also expose them to the page that shows the users' sites in the canvas.
+
 ## Rejected alternatives
 
 - **npm bundled, dependencies downloaded on the first build and then cached:** about 10 MB instead of
@@ -66,7 +75,7 @@ entered by its users (risk of reaching its internal network) and hold the secret
 ## Consequences
 
 - Installers grow by the build dependencies (about 150 MB before compression, to trim and measure).
-- New dependencies: `ssh2` (server) and `keyring` (shell). Their licenses and patches are monitored
+- New dependencies: `ssh2` (server), `keyring`, `tauri-plugin-dialog` and `tauri-plugin-opener` (shell). Their licenses and patches are monitored
   as the others are.
 - The shell launches Node with piped `stdin`/`stdout`; the server's logs move to `stderr` in the
   desktop application.

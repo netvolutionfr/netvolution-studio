@@ -50,7 +50,8 @@ The build runs entirely in the application, offline.
 
 ### PU-03 — ZIP of the static site
 
-- The static build can be downloaded as a **ZIP**, with `index.html` at the root of the archive (what Netlify Drop and hosting panels expect). The `.tar.gz` stays for the Astro sources.
+- The static build is offered as a **ZIP**, with `index.html` at the root of the archive (what Netlify Drop and hosting panels expect). The `.tar.gz` stays for the Astro sources.
+- **Desktop application:** the ZIP (and the sources) are saved with the system's *Save as* dialog, where the user chooses, then **Show in folder** reveals the file (ADR-0029 §5). The web version downloads them.
 - Paths inside the archive are relative, without `..`; the archive is written in the exports folder only (CLAUDE §8).
 - Written with `node:zlib` (deflate), without a dependency, unless the ADR's review shows a real need.
 

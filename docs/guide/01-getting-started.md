@@ -105,7 +105,7 @@ Click **Save** at the top left, or press <kbd>⌘</kbd> <kbd>S</kbd>. The status
 **Blocking errors**, on the other hand, must be fixed before exporting (a linked page that no longer exists, for instance).
 
 3. Click **Prepare the ZIP**. The Studio prepares the site in a few seconds to a few minutes, without an Internet connection.
-4. Click **Download the ZIP**: it contains the finished site, the pages, images and files ready to upload to a host.
+4. Click **Save the ZIP…**, then choose the folder and the file name. The ZIP contains the finished site, the pages, images and files ready to upload to a host. **Show in folder** opens it in the Finder or the Explorer. (In the web version of the Studio, the button is **Download the ZIP**.)
 
 The chapter [Publish and deliver](11-publish-and-deliver.md) explains going online.
 
