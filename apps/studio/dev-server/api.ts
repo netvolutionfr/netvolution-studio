@@ -1,12 +1,13 @@
 // Development persistence adapter (ADR-0004, ADR-0008): projects, media and
 // export over HTTP, served by the Vite dev/preview server on 127.0.0.1 only.
 // Not a production backend.
-import { execFile, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
-import { copyFile, cp, mkdir, readdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
+import { createWriteStream } from 'node:fs';
+import { copyFile, cp, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { join, resolve, sep } from 'node:path';
-import { promisify } from 'node:util';
+import { dirname, isAbsolute, join, resolve, sep } from 'node:path';
+import { finished } from 'node:stream/promises';
 import { registry } from '@ns/components/definitions';
 import {
   AiError,
@@ -24,8 +25,20 @@ import {
 } from '@ns/core';
 import { exportProject } from '../../../packages/export-astro/src/write.ts';
 import { type AiConfig, createAiService } from './ai/service.ts';
+import { type BuildJob, createBuilds, writeZip } from './build.ts';
 import type { Lan } from './lan.ts';
 import { checkSvg, cleanName, EXT_TYPE, guessFont, MAX_UPLOAD, MEDIA_FILE, MEDIA_TYPES } from './media.ts';
+import {
+  checkTarget,
+  HostKeyError,
+  type Progress,
+  planTarget,
+  publish,
+  type SftpTarget,
+  TARGET_ID,
+  testTarget,
+} from './publish.ts';
+import type { Files, Secrets } from './secrets.ts';
 
 export type ApiOptions = {
   /** Projects: <dataDir>/projects/<id>/{site.json,media/}; deleted projects: <dataDir>/trash/. */
@@ -46,6 +59,24 @@ export type ApiOptions = {
   allowedHosts?: string[];
   /** Device preview on the local network (ADR-0027); unavailable when absent. */
   lan?: Lan;
+  /**
+   * Bundled dependencies of the export (`node_modules`, desktop application, ADR-0029): the static
+   * build then runs offline with this Node. Absent: `npm ci` then `npm run build`.
+   */
+  buildDeps?: string;
+  /** System keychain of the desktop application (ADR-0029): SFTP publishing only exists with it. */
+  secrets?: Secrets;
+  /** System file dialogs of the desktop application: saving an export where the user chooses. */
+  files?: Files;
+};
+
+type PublishJob = {
+  id: string;
+  projectId: string;
+  state: 'publishing' | 'done' | 'failed' | 'cancelled';
+  progress?: Progress;
+  error?: Message;
+  abort: AbortController;
 };
 
 type CatalogFont = {
@@ -70,7 +101,6 @@ type Archive = {
   media: Record<string, unknown>;
   template?: { name: string; description: string };
 };
-const run = promisify(execFile);
 
 class HttpError extends Error {
   readonly status: number;
@@ -193,6 +223,46 @@ export function createApi(options: ApiOptions) {
       dailyTokens: 200_000,
     },
   );
+  const builds = createBuilds({ deps: options.buildDeps });
+  /** An export as a .tar.gz written to `to` (`-`: standard output); dependencies and caches left out. */
+  const tarArgs = (to: string, name: string, isStatic: boolean) => [
+    '-czf',
+    to,
+    ...['node_modules', '.astro', ...(isStatic ? [] : [`${name}/dist`])].map((e) => `--exclude=${e}`),
+    '-C',
+    options.exportsDir,
+    name,
+  ];
+  /** Files written where the user chose (desktop application): the only ones it may show. */
+  const savedFiles = new Set<string>();
+  const publishes = new Map<string, PublishJob>();
+  const publicPublish = ({ abort: _, ...job }: PublishJob) => job;
+  const targetsFile = (id: string) => join(projectDir(id), 'publish.json');
+  const readTargets = async (id: string) =>
+    (
+      JSON.parse(await readFile(targetsFile(id), 'utf8').catch(() => '{"targets":[]}')) as {
+        targets: SftpTarget[];
+      }
+    ).targets;
+  const writeTargets = (id: string, targets: SftpTarget[]) =>
+    atomicWrite(targetsFile(id), `${JSON.stringify({ targets }, null, 2)}\n`);
+  /** Keychain entry of a target's secret. */
+  const secretKey = (id: string, targetId: string) => `${id}/${targetId}`;
+  /** SFTP errors: the host key ones are answered (the user decides), the others reported. */
+  const sftpError = (e: unknown) =>
+    e instanceof HostKeyError
+      ? { state: e.changed ? 'changedHost' : 'unknownHost', hostKey: e.hostKey }
+      : null;
+  const sftpFailure = (e: unknown) =>
+    new HttpError(502, msg('server.sftp', { detail: (e as Error).message?.slice(0, 300) ?? String(e) }));
+  /** Name of an export folder, downloadable at /api/exports/<name>.tar.gz (or .zip for a static site). */
+  const downloadName = (path: string) => path.slice(resolve(options.exportsDir).length + 1);
+  const publicJob = (job: BuildJob) => ({
+    id: job.id,
+    state: job.state,
+    log: job.log,
+    ...(job.state === 'done' && { staticPath: job.staticDir, staticDownload: downloadName(job.staticDir) }),
+  });
   const userTemplates = join(options.dataDir, 'templates');
   const templateDirs = (): [string, boolean][] => [
     ...(options.templatesDir ? ([[options.templatesDir, true]] as [string, boolean][]) : []),
@@ -484,15 +554,7 @@ export function createApi(options: ApiOptions) {
       const name = exported[1] as string;
       if (!(await stat(inside(options.exportsDir, name)).catch(() => null))?.isDirectory())
         throw new HttpError(404, msg('server.export'));
-      const excluded = ['node_modules', '.astro', ...(exported[2] ? [] : [`${name}/dist`])];
-      const tar = spawn('tar', [
-        '-czf',
-        '-',
-        ...excluded.map((e) => `--exclude=${e}`),
-        '-C',
-        options.exportsDir,
-        name,
-      ]);
+      const tar = spawn('tar', tarArgs('-', name, !!exported[2]));
       res.writeHead(200, {
         'content-type': 'application/gzip',
         'content-disposition': `attachment; filename="${name}.tar.gz"`,
@@ -502,6 +564,233 @@ export function createApi(options: ApiOptions) {
       tar.on('error', () => res.destroy());
       tar.on('close', (code) => code !== 0 && res.destroy());
       return true;
+    }
+
+    // GET /api/exports/:name.zip — a static site as a ZIP, `index.html` at the root (PU-03).
+    const zipped = /^\/api\/exports\/([a-z0-9]+-[0-9T-]{19}-static)\.zip$/.exec(url.pathname);
+    if (zipped && req.method === 'GET') {
+      const name = zipped[1] as string;
+      const dir = inside(options.exportsDir, name);
+      if (!(await stat(dir).catch(() => null))?.isDirectory()) throw new HttpError(404, msg('server.export'));
+      res.writeHead(200, {
+        'content-type': 'application/zip',
+        'content-disposition': `attachment; filename="${name}.zip"`,
+        'cache-control': 'no-store',
+      });
+      await writeZip(dir, res).catch(() => res.destroy());
+      return true;
+    }
+
+    // Desktop application: save an export where the user chooses, with the system dialog (ADR-0029).
+    if (url.pathname === '/api/desktop' && req.method === 'GET') {
+      send(200, { files: !!options.files });
+      return true;
+    }
+    const saving = /^\/api\/exports\/(([a-z0-9]+)-[0-9T-]{19}(-static)?)\/save$/.exec(url.pathname);
+    if (saving && req.method === 'POST') {
+      if (!options.files) throw new HttpError(404, msg('server.route'));
+      const [, name, id, isStatic] = saving as unknown as [string, string, string, string | undefined];
+      const dir = inside(options.exportsDir, name);
+      if (!(await stat(dir).catch(() => null))?.isDirectory()) throw new HttpError(404, msg('server.export'));
+      // Default file name: the project's name, as a file name.
+      const site = JSON.parse(await readSite(id).catch(() => '{}')) as { name?: string };
+      const base =
+        (site.name ?? '')
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '')
+          .slice(0, 60) || 'site';
+      const path = isStatic
+        ? await options.files.save(`${base}.zip`, 'ZIP', ['zip'])
+        : await options.files.save(`${base}-sources.tar.gz`, 'tar.gz', ['gz']);
+      if (!path) {
+        send(200, { path: null });
+        return true;
+      }
+      if (!isAbsolute(path)) throw new HttpError(400, msg('server.path'));
+      // Written next to the target under a temporary name, then renamed: never a half-written file.
+      const tmp = join(dirname(path), `.ns-tmp-${randomBytes(4).toString('hex')}`);
+      try {
+        if (isStatic) {
+          const out = createWriteStream(tmp);
+          await writeZip(dir, out);
+          await finished(out);
+        } else {
+          const tar = spawn('tar', tarArgs(tmp, name, false));
+          const code = await new Promise<number | null>((done) =>
+            tar.on('close', done).on('error', () => done(-1)),
+          );
+          if (code !== 0) throw new Error(`tar ${code}`);
+        }
+        await rename(tmp, path);
+      } catch (e) {
+        await rm(tmp, { force: true });
+        throw new HttpError(
+          500,
+          msg('server.saveFile', { detail: String((e as Error).message ?? e).slice(0, 200) }),
+        );
+      }
+      savedFiles.add(path);
+      send(200, { path });
+      return true;
+    }
+    if (url.pathname === '/api/desktop/reveal' && req.method === 'POST') {
+      const { path } = (await jsonBody(req)) as { path?: unknown };
+      if (!options.files || typeof path !== 'string' || !savedFiles.has(path))
+        throw new HttpError(404, msg('server.route'));
+      await options.files.reveal(path);
+      send(200, {});
+      return true;
+    }
+    // A private key file for an SFTP target (PU-05): its path, chosen in the system dialog.
+    if (url.pathname === '/api/desktop/key' && req.method === 'POST') {
+      if (!options.files) throw new HttpError(404, msg('server.route'));
+      send(200, { path: await options.files.open('', []) });
+      return true;
+    }
+
+    // GET /api/builds/:id — state of a static build (PU-01); DELETE cancels it.
+    const built = /^\/api\/builds\/([0-9a-f]{16})$/.exec(url.pathname);
+    if (built && (req.method === 'GET' || req.method === 'DELETE')) {
+      const id = built[1] as string;
+      const job = req.method === 'GET' ? builds.get(id) : builds.cancel(id);
+      if (!job) throw new HttpError(404, msg('server.buildJob'));
+      send(200, publicJob(job));
+      return true;
+    }
+
+    // Publishing by SFTP (PU-04, PU-05): desktop application only, where the keychain is reachable.
+    if (url.pathname === '/api/publish' && req.method === 'GET') {
+      send(200, { available: !!options.secrets });
+      return true;
+    }
+    const published = /^\/api\/publishes\/([0-9a-f]{16})$/.exec(url.pathname);
+    if (published && (req.method === 'GET' || req.method === 'DELETE')) {
+      const job = publishes.get(published[1] as string);
+      if (!job) throw new HttpError(404, msg('server.publishJob'));
+      if (req.method === 'DELETE' && job.state === 'publishing') job.abort.abort();
+      send(200, publicPublish(job));
+      return true;
+    }
+    const targetRoute = /^\/api\/projects\/([^/]+)\/targets(?:\/([^/]+))?(\/test|\/plan|\/publish)?$/.exec(
+      url.pathname,
+    );
+    if (targetRoute) {
+      const secrets = options.secrets;
+      if (!secrets) throw new HttpError(404, msg('server.publishUnavailable'));
+      const id = decodeURIComponent(targetRoute[1] as string);
+      await readSite(id);
+      const targets = await readTargets(id);
+      const withSecret = async (t: SftpTarget) => ({
+        ...t,
+        secret: (await secrets.get(secretKey(id, t.id))) !== null,
+      });
+      const tid = targetRoute[2];
+      const route = `${req.method} ${tid === undefined ? '' : ':tid'}${targetRoute[3] ?? ''}`;
+      if (route === 'GET ') {
+        send(200, await Promise.all(targets.map(withSecret)));
+        return true;
+      }
+      // PUT { target, secret? }: creates or updates; `secret: null` removes it, absent keeps it.
+      if (route === 'PUT ') {
+        const input = (await jsonBody(req)) as { target?: unknown; secret?: unknown };
+        const target = checkTarget(input.target);
+        if (typeof target === 'string') throw new HttpError(400, msg('server.target', { field: target }));
+        const previous = targets.find((t) => t.id === target.id);
+        // Another server: its identity must be accepted again.
+        if (
+          previous &&
+          (previous.host !== target.host || previous.port !== target.port) &&
+          target.hostKey === previous.hostKey
+        )
+          delete target.hostKey;
+        if (input.secret !== undefined && input.secret !== null && typeof input.secret !== 'string')
+          throw new HttpError(400, msg('server.target', { field: 'secret' }));
+        if (typeof input.secret === 'string' && input.secret.length > 4096)
+          throw new HttpError(400, msg('server.target', { field: 'secret' }));
+        if (typeof input.secret === 'string' && input.secret)
+          await secrets.set(secretKey(id, target.id), input.secret);
+        else if (input.secret === null) await secrets.delete(secretKey(id, target.id));
+        await writeTargets(id, [...targets.filter((t) => t.id !== target.id), target]);
+        send(previous ? 200 : 201, await withSecret(target));
+        return true;
+      }
+      if (!tid || !TARGET_ID.test(tid)) throw new HttpError(404, msg('server.targetNotFound'));
+      const target = targets.find((t) => t.id === tid);
+      if (!target) throw new HttpError(404, msg('server.targetNotFound'));
+      if (route === 'DELETE :tid') {
+        await secrets.delete(secretKey(id, tid));
+        await writeTargets(
+          id,
+          targets.filter((t) => t.id !== tid),
+        );
+        send(200, {});
+        return true;
+      }
+      const secret = await secrets.get(secretKey(id, tid));
+      if (route === 'POST :tid/test') {
+        try {
+          send(200, { state: 'ok', path: await testTarget(target, secret) });
+        } catch (e) {
+          const answer = sftpError(e);
+          if (!answer) throw sftpFailure(e);
+          send(200, answer);
+        }
+        return true;
+      }
+      // POST /plan and /publish { static }: a static build of this project (its export folder name).
+      const input = (await jsonBody(req)) as { static?: unknown; remove?: unknown };
+      const name = typeof input.static === 'string' ? input.static : '';
+      if (!new RegExp(`^${id}-[0-9T-]{19}-static$`).test(name))
+        throw new HttpError(404, msg('server.export'));
+      const staticDir = inside(options.exportsDir, name);
+      if (!(await stat(staticDir).catch(() => null))?.isDirectory())
+        throw new HttpError(404, msg('server.export'));
+      if (route === 'POST :tid/plan') {
+        try {
+          send(200, { state: 'ok', plan: await planTarget(target, secret, staticDir) });
+        } catch (e) {
+          const answer = sftpError(e);
+          if (!answer) throw sftpFailure(e);
+          send(200, answer);
+        }
+        return true;
+      }
+      if (route === 'POST :tid/publish') {
+        if ([...publishes.values()].some((j) => j.projectId === id && j.state === 'publishing'))
+          throw new HttpError(409, msg('server.publishing'));
+        const job: PublishJob = {
+          id: randomBytes(8).toString('hex'),
+          projectId: id,
+          state: 'publishing',
+          abort: new AbortController(),
+        };
+        publishes.set(job.id, job);
+        publish(target, secret, staticDir, {
+          remove: input.remove === true,
+          signal: job.abort.signal,
+          progress: (p) => {
+            job.progress = p;
+          },
+        }).then(
+          () => {
+            job.state = 'done';
+          },
+          (e: unknown) => {
+            job.state = job.abort.signal.aborted ? 'cancelled' : 'failed';
+            if (job.state === 'failed')
+              job.error =
+                e instanceof HostKeyError
+                  ? msg('server.hostKeyChanged')
+                  : msg('server.sftp', { detail: String((e as Error).message ?? e).slice(0, 300) });
+          },
+        );
+        send(201, publicPublish(job));
+        return true;
+      }
+      throw new HttpError(404, msg('server.route'));
     }
 
     const project = /^\/api\/projects\/([^/]+)(\/[a-z]+)?$/.exec(url.pathname);
@@ -532,6 +821,9 @@ export function createApi(options: ApiOptions) {
       // DELETE: moved to the trash, never erased from the Studio (ADR-0008).
       if (action === 'DELETE ') {
         await readSite(id);
+        // The keychain keeps nothing of a deleted project (PU-04).
+        if (options.secrets)
+          for (const t of await readTargets(id)) await options.secrets.delete(secretKey(id, t.id));
         const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
         await rename(dir, inside(trashDir, `${id}-${stamp}`));
         send(200, {});
@@ -645,8 +937,8 @@ export function createApi(options: ApiOptions) {
       }
       // POST /api/projects/:id/export — body: the site as edited (saved or not); writes a standalone
       // Astro project under exportsDir.
-      // Body: { site, build? }. Pre-export checks (SB-11) block on errors; with `build`, the static site is
-      // also built (npm ci + astro build in the exported sources) and copied next to them (SB-10).
+      // Body: { site, build? }. Pre-export checks (SB-11) block on errors; with `build`, a job builds the
+      // static site next to the sources (SB-10, PU-01), followed with GET /api/builds/:id.
       if (action === 'POST /export') {
         await readSite(id);
         const input = (await jsonBody(req)) as { site?: unknown; build?: unknown };
@@ -656,32 +948,20 @@ export function createApi(options: ApiOptions) {
           throw new HttpError(422, msg('server.checks'), checks);
         }
         if (site.id !== id) throw new HttpError(400, msg('server.siteId'));
+        if (input.build === true && builds.busy(id)) throw new HttpError(409, msg('server.building'));
         const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
         const outDir = inside(options.exportsDir, `${id}-${stamp}`);
         const files = await exportProject(site, registry, outDir, { mediaDirs: [join(dir, 'media')] });
-        let staticDir: string | undefined;
+        let job: ReturnType<typeof builds.start> = null;
         if (input.build === true) {
-          try {
-            await run('npm', ['ci', '--no-audit', '--no-fund'], { cwd: outDir, timeout: 10 * 60_000 });
-            await run('npm', ['run', 'build'], { cwd: outDir, timeout: 10 * 60_000 });
-          } catch (e) {
-            const err = e as { stderr?: string; message: string };
-            throw new HttpError(
-              500,
-              msg('server.build', { detail: (err.stderr || err.message).slice(-600) }),
-            );
-          }
-          staticDir = inside(options.exportsDir, `${id}-${stamp}-static`);
-          await cp(join(outDir, 'dist'), staticDir, { recursive: true });
+          job = builds.start(id, outDir, inside(options.exportsDir, `${id}-${stamp}-static`));
+          if (!job) throw new HttpError(409, msg('server.building'));
         }
-        // Names of the downloadable archives (GET /api/exports/:name.tar.gz).
-        const download = (path?: string) => path?.slice(resolve(options.exportsDir).length + 1);
         send(201, {
           path: outDir,
           files: files.length,
-          staticPath: staticDir,
-          download: download(outDir),
-          staticDownload: download(staticDir),
+          download: downloadName(outDir),
+          ...(job && { build: publicJob(job) }),
           checks,
         });
         return true;

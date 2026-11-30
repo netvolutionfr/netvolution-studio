@@ -41,7 +41,14 @@ try {
       body: JSON.stringify({ site, build: true }),
     });
     if (!exported.ok) throw new Error(`${t.id} : export refusé ${await exported.text()}`);
-    const { staticPath } = (await exported.json()) as { staticPath: string };
+    const { build } = (await exported.json()) as { build: { id: string } };
+    let job = { state: 'building', staticPath: '', log: [] as string[] };
+    while (job.state === 'building') {
+      await new Promise((r) => setTimeout(r, 1000));
+      job = await (await fetch(`${api.url}/api/builds/${build.id}`)).json();
+    }
+    if (job.state !== 'done') throw new Error(`${t.id} : build ${job.state}\n${job.log.join('\n')}`);
+    const { staticPath } = job;
     const server = await serve(staticPath);
     const families = new Set(
       Object.values(site.assets as Record<string, { kind: string; family?: string }>).flatMap((a) =>

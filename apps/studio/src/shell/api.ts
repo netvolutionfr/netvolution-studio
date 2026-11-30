@@ -135,17 +135,33 @@ export const listMediaSizes = async (projectId: string) =>
 export const listMediaFiles = async (projectId: string) =>
   (await (await call(project(projectId, '/media'))).json()) as string[];
 
+/** Static build running in the background (PU-01); its site is downloadable as a ZIP once done. */
+export type BuildJob = {
+  id: string;
+  state: 'building' | 'done' | 'failed' | 'cancelled';
+  /** Last lines of the build output. */
+  log: string[];
+  staticPath?: string;
+  /** Downloadable at ./api/exports/<name>.zip. */
+  staticDownload?: string;
+};
+
 export type ExportResult = {
   path: string;
-  staticPath?: string;
-  /** Archive names, downloadable at ./api/exports/<name>.tar.gz (hosted Studio, ADR-0015). */
+  /** Archive name, downloadable at ./api/exports/<name>.tar.gz (hosted Studio, ADR-0015). */
   download?: string;
-  staticDownload?: string;
+  build?: BuildJob;
   files: number;
   checks: Check[];
 };
 
-/** Exports the site as edited (checked again by the server); `build` also produces the static site. */
+/** State of a static build; `cancel` stops it. */
+export const buildState = async (id: string, cancel = false) =>
+  (await (
+    await call(`./api/builds/${id}`, cancel ? { method: 'DELETE', headers: HEADERS } : {})
+  ).json()) as BuildJob;
+
+/** Exports the site as edited (checked again by the server); `build` also starts the static build. */
 export async function exportAstro(doc: Site, build = false) {
   const res = await call(project(doc.id, '/export'), {
     method: 'POST',
@@ -262,3 +278,70 @@ export function pushLive(doc: Site) {
     body: JSON.stringify(doc),
   }).catch(() => undefined);
 }
+
+/** SFTP publishing target (PU-05); its secret stays in the system keychain, `secret` says if one is saved. */
+export type SftpTarget = {
+  id?: string;
+  name: string;
+  host: string;
+  port: number;
+  username: string;
+  auth: 'password' | 'key';
+  keyPath?: string;
+  remotePath: string;
+  hostKey?: string;
+  secret?: boolean;
+};
+/** A connection answers `ok`, or shows a server identity to accept. */
+export type HostCheck =
+  | { state: 'ok'; path?: string; plan?: PublishPlan }
+  | { state: 'unknownHost' | 'changedHost'; hostKey: string };
+export type PublishPlan = { upload: string[]; unchanged: number; removed: string[] };
+export type PublishJob = {
+  id: string;
+  state: 'publishing' | 'done' | 'failed' | 'cancelled';
+  progress?: { files: number; total: number; bytes: number; removed: number; unchanged: number };
+  error?: Message;
+};
+
+const targets = (id: string, rest = '') => project(id, `/targets${rest}`);
+const postJson = async <T>(url: string, body: unknown = {}) =>
+  (await (await call(url, { method: 'POST', headers: HEADERS, body: JSON.stringify(body) })).json()) as T;
+
+/** Publishing exists in the desktop application only (ADR-0029). */
+export const publishAvailable = async () =>
+  ((await (await call('./api/publish')).json()) as { available: boolean }).available;
+export const listTargets = async (projectId: string) =>
+  (await (await call(targets(projectId))).json()) as SftpTarget[];
+/** Saves a target; `secret`: a new one, `null` to remove it, absent to keep it. */
+export const saveTarget = async (projectId: string, target: SftpTarget, secret?: string | null) =>
+  (await (
+    await call(targets(projectId), {
+      method: 'PUT',
+      headers: HEADERS,
+      body: JSON.stringify({ target, ...(secret !== undefined && { secret }) }),
+    })
+  ).json()) as SftpTarget;
+export const deleteTarget = async (projectId: string, targetId: string) =>
+  void (await call(targets(projectId, `/${targetId}`), { method: 'DELETE', headers: HEADERS }));
+export const testTarget = (projectId: string, targetId: string) =>
+  postJson<HostCheck>(targets(projectId, `/${targetId}/test`));
+export const planPublish = (projectId: string, targetId: string, staticName: string) =>
+  postJson<HostCheck>(targets(projectId, `/${targetId}/plan`), { static: staticName });
+export const startPublish = (projectId: string, targetId: string, staticName: string, remove: boolean) =>
+  postJson<PublishJob>(targets(projectId, `/${targetId}/publish`), { static: staticName, remove });
+export const publishState = async (id: string, cancel = false) =>
+  (await (
+    await call(`./api/publishes/${id}`, cancel ? { method: 'DELETE', headers: HEADERS } : {})
+  ).json()) as PublishJob;
+
+/** Desktop application: system file dialogs (ADR-0029). Elsewhere, exports are downloaded. */
+export const desktopFiles = async () =>
+  ((await (await call('./api/desktop')).json()) as { files: boolean }).files;
+/** Saves an export (its folder name) where the user chooses; null when the dialog is cancelled. */
+export const saveExport = async (name: string) =>
+  (await postJson<{ path: string | null }>(`./api/exports/${name}/save`)).path;
+/** Shows a saved file in the Finder or the Explorer. */
+export const revealFile = (path: string) => postJson<unknown>('./api/desktop/reveal', { path });
+/** A private key file chosen in the system dialog; null when cancelled. */
+export const pickKeyFile = async () => (await postJson<{ path: string | null }>('./api/desktop/key')).path;

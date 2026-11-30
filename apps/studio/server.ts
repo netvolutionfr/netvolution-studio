@@ -1,12 +1,20 @@
 // Production server of the Studio (ADR-0015): the built application and the API on one port, for a
 // container behind a reverse proxy that provides HTTPS and the access protection (CLAUDE §8). No
 // authentication here: never expose this port directly to the Internet.
+import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { extname, join, resolve, sep } from 'node:path';
 import { aiConfigFromEnv } from './dev-server/ai/service.ts';
 import { createApi } from './dev-server/api.ts';
 import { createLan } from './dev-server/lan.ts';
+import { stdioShell } from './dev-server/secrets.ts';
+
+// Desktop application (ADR-0029): stdin/stdout carry the requests to the shell (keychain, file
+// dialogs), so the server's own output goes to stderr. Publishing and saving to a chosen file exist
+// only there.
+const shell = process.env.NS_SECRETS === 'stdio' ? stdioShell(process.stdin, process.stdout) : undefined;
+if (shell) console.log = console.error;
 
 const repo = resolve(import.meta.dirname, '../..');
 const root = resolve(import.meta.dirname, 'dist');
@@ -36,6 +44,11 @@ const api = createApi({
   ai: aiConfigFromEnv(process.env, join(dataDir, 'ai-log.jsonl')),
   allowedHosts,
   ...(lan && { lan }),
+  // Export dependencies bundled with the desktop application (ADR-0029, desktop/stage.ts).
+  ...(shell && { secrets: shell.secrets, files: shell.files }),
+  ...(existsSync(join(repo, 'export-deps/node_modules')) && {
+    buildDeps: join(repo, 'export-deps/node_modules'),
+  }),
 });
 
 const TYPES: Record<string, string> = {

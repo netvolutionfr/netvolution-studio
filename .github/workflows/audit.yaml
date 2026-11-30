@@ -1,0 +1,52 @@
+name: Dependency audit
+
+# Known vulnerabilities of every dependency set (ADR-0015, ADR-0029): the Studio, the export template
+# (bundled with the desktop application and pinned in every exported site), the desktop tooling and
+# the Rust shell. Runs on each change and every week, so that a new advisory against unchanged code is
+# also caught. Actions pinned by commit, least privilege.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 6 * * 1" # Monday morning
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  npm:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The lock files are enough: npm audit reads them, nothing is installed.
+        directory: [".", "packages/export-astro/template", "desktop"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          check-latest: true
+      - name: npm audit (moderate and above)
+        working-directory: ${{ matrix.directory }}
+        run: npm audit --audit-level=moderate
+
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      # Vulnerabilities fail the job; warnings (unmaintained, unsound, yanked crates of Tauri's
+      # dependency tree) are reported without failing it.
+      - name: cargo audit (RustSec)
+        working-directory: desktop/src-tauri
+        run: |
+          cargo install cargo-audit --locked
+          cargo audit
