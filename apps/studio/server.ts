@@ -8,6 +8,12 @@ import { extname, join, resolve, sep } from 'node:path';
 import { aiConfigFromEnv } from './dev-server/ai/service.ts';
 import { createApi } from './dev-server/api.ts';
 import { createLan } from './dev-server/lan.ts';
+import { stdioSecrets } from './dev-server/secrets.ts';
+
+// Desktop application (ADR-0029): stdin/stdout carry the keychain requests to the shell, so the
+// server's own output goes to stderr. Publishing exists only there.
+const secrets = process.env.NS_SECRETS === 'stdio' ? stdioSecrets(process.stdin, process.stdout) : undefined;
+if (secrets) console.log = console.error;
 
 const repo = resolve(import.meta.dirname, '../..');
 const root = resolve(import.meta.dirname, 'dist');
@@ -38,6 +44,7 @@ const api = createApi({
   allowedHosts,
   ...(lan && { lan }),
   // Export dependencies bundled with the desktop application (ADR-0029, desktop/stage.ts).
+  ...(secrets && { secrets }),
   ...(existsSync(join(repo, 'export-deps/node_modules')) && {
     buildDeps: join(repo, 'export-deps/node_modules'),
   }),

@@ -2,7 +2,7 @@
 title: "11. Publier et livrer"
 ---
 
-Le Studio ne met pas le site en ligne lui-même : il **exporte** des fichiers, que l’on dépose ensuite chez un hébergeur. C’est ce qui rend le site rapide, sûr et indépendant : rien ne tourne côté serveur, aucun lien ne subsiste avec le Studio.
+Le Studio produit le site sous forme de fichiers, qui vont chez un hébergeur : à la main, ou, dans l’application de bureau, envoyés par le Studio lui-même en SFTP. C’est ce qui rend le site rapide, sûr et indépendant : rien ne tourne côté serveur, aucun lien ne subsiste avec le Studio.
 
 ## Avant d’exporter
 
@@ -42,7 +42,19 @@ Ignorez le chemin affiché à côté (il désigne le dossier sur le serveur du S
 
 Le site statique se dépose **à la racine** d’un domaine ou d’un sous-domaine (`www.client.fr`, `nouveau.client.fr`), pas dans un sous-dossier.
 
-### Chez un hébergeur classique (OVH, o2switch, Ionos…)
+### Publier depuis le Studio (SFTP, application de bureau)
+
+La plupart des hébergeurs donnent un accès **SFTP** (un identifiant, un mot de passe, une adresse de serveur) : le Studio peut alors envoyer le site lui-même.
+
+1. Menu **⋯** > **Publier (SFTP)…**
+2. La première fois, renseignez le serveur : un **nom** pour vous, le **serveur** (par exemple `ssh.cluster0.example.net`), le **port** (22 sauf indication de l’hébergeur), l’**utilisateur**, le **mot de passe** (ou un fichier de **clé privée** et sa phrase de passe) et le **dossier distant** (`www`, `public_html`…). Cliquez sur **Enregistrer le serveur**. Le mot de passe est gardé dans le trousseau de votre ordinateur, jamais dans le projet, son archive ou ses exports.
+3. Cliquez sur **Tester la connexion**. À la première connexion, le Studio affiche l’**empreinte** du serveur : comparez-la avec celle que donne votre hébergeur (espace client ou support), puis cliquez sur **Accepter ce serveur**. Si l’empreinte change un jour, le Studio s’arrête et vous prévient : rien n’est envoyé tant que vous n’acceptez pas la nouvelle, ce qu’il ne faut faire que si votre hébergeur confirme le changement.
+4. Cliquez sur **Préparer la publication** : le Studio prépare le site, le compare avec ce qui est en ligne et indique combien de fichiers il va envoyer.
+5. Cliquez sur **Publier maintenant**. Seuls les fichiers nouveaux ou modifiés partent ; chaque fichier ne remplace celui en ligne qu’une fois arrivé en entier.
+
+Les fichiers qui ne sont plus dans le site (une page supprimée) sont **gardés** en ligne, sauf si vous cochez la suppression proposée après la préparation. Le Studio ne supprime jamais que des fichiers qu’il a lui-même publiés : les autres fichiers de l’hébergement restent intacts.
+
+### Chez un hébergeur classique (OVH, o2switch, Ionos…), à la main
 
 1. Connectez-vous en **FTP** ou **SFTP** (FileZilla, Cyberduck, Transmit).
 2. Ouvrez le dossier racine du site (`www`, `public_html` ou `htdocs` selon l’hébergeur).
@@ -78,7 +90,7 @@ Si vous avez défini des **redirections** (chapitre [Le site](06-the-site.md)), 
 
 ## Mettre à jour le site
 
-Modifiez le projet dans le Studio, exportez à nouveau, puis **remplacez** tous les fichiers en ligne par ceux du nouvel export. Supprimez d’abord l’ancien contenu : sinon, une page supprimée ou renommée dans le Studio resterait accessible en ligne.
+**Avec Publier (SFTP)**, publiez à nouveau : seul ce qui a changé part ; cochez la suppression si des pages ont été retirées. **À la main**, modifiez le projet dans le Studio, téléchargez-le à nouveau, puis **remplacez** tous les fichiers en ligne par ceux du nouveau ZIP. Supprimez d’abord l’ancien contenu : sinon, une page supprimée ou renommée dans le Studio resterait accessible en ligne.
 
 ## Livrer au client ou à un développeur
 

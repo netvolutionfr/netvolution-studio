@@ -36,8 +36,10 @@ publishing when the channel is present, so only in the desktop application. With
 
 ### 3. SFTP: the `ssh2` dependency
 
-`ssh2` (MIT): SSH2 client and SFTP in JavaScript, without required native compilation, maintained for
-years, used by most Node SFTP tools. It is used directly, without a wrapper library. The server's host
+`ssh2` (MIT): SSH2 client and SFTP in JavaScript, without required native compilation (its optional
+native crypto binding is not built: npm does not run its install script), maintained for years, used
+by most Node SFTP tools. It is used directly, without a wrapper library. It is a CommonJS module:
+imported through its default export, as Node's ES modules see it. The server's host
 key is checked against the fingerprint the user accepted (first connection) and saved with the target.
 
 ### 4. Desktop application only
@@ -69,4 +71,4 @@ entered by its users (risk of reaching its internal network) and hold the secret
 - The shell launches Node with piped `stdin`/`stdout`; the server's logs move to `stderr` in the
   desktop application.
 - Targets saved in a project carry no secret; on another machine, secrets are entered again.
-- Tests use a fake keychain (the same channel, served by the test) and an SFTP server in a container.
+- Tests use a keychain in memory and an SFTP server of the tests, in process (`ssh2`'s server): no container needed. The stdio channel was checked against the real server with a fake keychain answering on its pipes; the real keychains are checked by hand.

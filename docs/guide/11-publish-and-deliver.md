@@ -2,7 +2,7 @@
 title: "11. Publish and deliver"
 ---
 
-The Studio does not put the site online itself: it **exports** files, which are then uploaded to a host. That is what makes the site fast, secure and independent: nothing runs on the server, no link to the Studio remains.
+The Studio produces the site as files, which go to a host: by hand, or, in the desktop application, sent by the Studio itself over SFTP. That is what makes the site fast, secure and independent: nothing runs on the server, no link to the Studio remains.
 
 ## Before exporting
 
@@ -42,7 +42,19 @@ Ignore the path shown (it designates the folder on the Studio's server). **Downl
 
 The static site is uploaded **to the root** of a domain or subdomain (`www.client.com`, `new.client.com`), not into a subfolder.
 
-### At a classic host (shared hosting)
+### Publishing from the Studio (SFTP, desktop application)
+
+Most hosts give an **SFTP** access (a login, a password, a server address): the Studio can then send the site itself.
+
+1. **⋯** menu > **Publish (SFTP)…**
+2. The first time, fill in the server: a **name** for you, the **server** (for instance `ssh.cluster0.example.net`), the **port** (22 unless your host says otherwise), the **user**, the **password** (or a **private key** file and its passphrase) and the **remote folder** (`www`, `public_html`…). Click **Save the server**. The password is kept in your computer's keychain, never in the project, its archive or its exports.
+3. Click **Test the connection**. On the first connection, the Studio shows the server's **fingerprint**: compare it with the one your host gives (customer area or support), then click **Accept this server**. If the fingerprint changes one day, the Studio stops and warns you: nothing is sent until you accept the new one, which you should only do if your host confirms the change.
+4. Click **Prepare the publishing**: the Studio prepares the site, then compares it with what is online and shows how many files it will send.
+5. Click **Publish now**. Only new and modified files are sent; each file only replaces the online one once it has fully arrived.
+
+Files that are no longer in the site (a deleted page) are **kept** online unless you tick the deletion offered after the preparation. The Studio only ever deletes files it published itself: the host's other files stay untouched.
+
+### At a classic host, by hand
 
 1. Connect with **FTP** or **SFTP** (FileZilla, Cyberduck, Transmit).
 2. Open the site's root folder (`www`, `public_html` or `htdocs` depending on the host).
@@ -78,7 +90,7 @@ If you defined **redirects** (chapter [The site](06-the-site.md)), the static si
 
 ## Updating the site
 
-Change the project in the Studio, export again, then **replace** all the online files with those of the new export. Delete the old content first: otherwise, a page deleted or renamed in the Studio would stay reachable online.
+**With Publish (SFTP)**, publish again: only what changed is sent; tick the deletion if pages were removed. **By hand**, change the project in the Studio, download it again, then **replace** all the online files with those of the new ZIP. Delete the old content first: otherwise, a page deleted or renamed in the Studio would stay reachable online.
 
 ## Delivering to the client or a developer
 

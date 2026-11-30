@@ -10,12 +10,14 @@ import {
   Ellipsis,
   PackageOpen,
   Save,
+  UploadCloud,
   X,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button, IconButton, Menu, Tip } from '../ui/index.ts';
-import { archiveUrl, getProject, saveAsTemplate } from './api.ts';
+import { archiveUrl, getProject, publishAvailable, saveAsTemplate } from './api.ts';
 import { ExportDialog } from './ExportDialog.tsx';
+import { PublishDialog } from './PublishDialog.tsx';
 import { save, setSession, useSession } from './persistence.ts';
 import { useEditor, useStore } from './store.ts';
 
@@ -34,6 +36,12 @@ export function DocumentBar() {
   };
 
   const [exporting, setExporting] = useState<'site' | 'sources' | null>(null);
+  const [publishing, setPublishing] = useState(false);
+  // SFTP publishing: desktop application only (ADR-0029).
+  const [canPublish, setCanPublish] = useState(false);
+  useEffect(() => {
+    publishAvailable().then(setCanPublish, () => setCanPublish(false));
+  }, []);
 
   /** Site template (CS-02) from the saved version of the project. */
   const asTemplate = async () => {
@@ -113,9 +121,13 @@ export function DocumentBar() {
           'separator',
           { label: t('documentBar.downloadSite'), icon: PackageOpen, onSelect: () => setExporting('site') },
           { label: t('documentBar.exportSources'), icon: Code, onSelect: () => setExporting('sources') },
+          ...(canPublish
+            ? [{ label: t('documentBar.publish'), icon: UploadCloud, onSelect: () => setPublishing(true) }]
+            : []),
         ]}
       />
       <ExportDialog open={!!exporting} mode={exporting ?? 'site'} onClose={() => setExporting(null)} />
+      {canPublish && <PublishDialog open={publishing} onClose={() => setPublishing(false)} />}
       <div className="toasts">
         {session.notice && (
           <div className="toast notice" aria-live="polite">

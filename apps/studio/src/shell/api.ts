@@ -278,3 +278,59 @@ export function pushLive(doc: Site) {
     body: JSON.stringify(doc),
   }).catch(() => undefined);
 }
+
+/** SFTP publishing target (PU-05); its secret stays in the system keychain, `secret` says if one is saved. */
+export type SftpTarget = {
+  id?: string;
+  name: string;
+  host: string;
+  port: number;
+  username: string;
+  auth: 'password' | 'key';
+  keyPath?: string;
+  remotePath: string;
+  hostKey?: string;
+  secret?: boolean;
+};
+/** A connection answers `ok`, or shows a server identity to accept. */
+export type HostCheck =
+  | { state: 'ok'; path?: string; plan?: PublishPlan }
+  | { state: 'unknownHost' | 'changedHost'; hostKey: string };
+export type PublishPlan = { upload: string[]; unchanged: number; removed: string[] };
+export type PublishJob = {
+  id: string;
+  state: 'publishing' | 'done' | 'failed' | 'cancelled';
+  progress?: { files: number; total: number; bytes: number; removed: number; unchanged: number };
+  error?: Message;
+};
+
+const targets = (id: string, rest = '') => project(id, `/targets${rest}`);
+const postJson = async <T>(url: string, body: unknown = {}) =>
+  (await (await call(url, { method: 'POST', headers: HEADERS, body: JSON.stringify(body) })).json()) as T;
+
+/** Publishing exists in the desktop application only (ADR-0029). */
+export const publishAvailable = async () =>
+  ((await (await call('./api/publish')).json()) as { available: boolean }).available;
+export const listTargets = async (projectId: string) =>
+  (await (await call(targets(projectId))).json()) as SftpTarget[];
+/** Saves a target; `secret`: a new one, `null` to remove it, absent to keep it. */
+export const saveTarget = async (projectId: string, target: SftpTarget, secret?: string | null) =>
+  (await (
+    await call(targets(projectId), {
+      method: 'PUT',
+      headers: HEADERS,
+      body: JSON.stringify({ target, ...(secret !== undefined && { secret }) }),
+    })
+  ).json()) as SftpTarget;
+export const deleteTarget = async (projectId: string, targetId: string) =>
+  void (await call(targets(projectId, `/${targetId}`), { method: 'DELETE', headers: HEADERS }));
+export const testTarget = (projectId: string, targetId: string) =>
+  postJson<HostCheck>(targets(projectId, `/${targetId}/test`));
+export const planPublish = (projectId: string, targetId: string, staticName: string) =>
+  postJson<HostCheck>(targets(projectId, `/${targetId}/plan`), { static: staticName });
+export const startPublish = (projectId: string, targetId: string, staticName: string, remove: boolean) =>
+  postJson<PublishJob>(targets(projectId, `/${targetId}/publish`), { static: staticName, remove });
+export const publishState = async (id: string, cancel = false) =>
+  (await (
+    await call(`./api/publishes/${id}`, cancel ? { method: 'DELETE', headers: HEADERS } : {})
+  ).json()) as PublishJob;
