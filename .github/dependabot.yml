@@ -25,3 +25,13 @@ updates:
       # Types of the minimum supported version (engines: node >=24): no major upgrade.
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
+  # Dependencies of the exported sites (export template), also bundled with the desktop application
+  # (ADR-0029): an update can change the rendering of the sites, so each proposal goes through the
+  # fidelity bench (fidelity.yaml) before merging. Minor and patch versions grouped; majors one by one.
+  - package-ecosystem: npm
+    directory: /packages/export-astro/template
+    schedule:
+      interval: weekly
+    groups:
+      export-template:
+        update-types: [minor, patch]
