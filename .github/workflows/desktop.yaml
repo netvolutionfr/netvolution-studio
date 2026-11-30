@@ -128,7 +128,9 @@ jobs:
           security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
           security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" > /dev/null
           rm "$RUNNER_TEMP/certificate.p12"
-          identity="$(security find-identity -v -p codesigning "$keychain" | grep 'Developer ID Application' | head -1 | sed -E 's/.*"(.*)"/\1/')"
+          # codesign only finds identities in the keychains of the search list.
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          identity="$(security find-identity -v -p codesigning "$keychain" | grep 'Developer ID Application' | head -1 | awk '{print $2}')"
           find desktop/src-tauri/resources/app \( -name '*.node' -o -name '*.dylib' \) -type f -print0 |
             xargs -0 -n 1 codesign --force --options runtime --timestamp --keychain "$keychain" --sign "$identity"
           security delete-keychain "$keychain"
