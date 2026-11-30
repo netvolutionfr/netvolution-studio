@@ -14,7 +14,7 @@ Téléchargez l’installeur sur la [page des versions](https://github.com/netvo
 - **Windows** : lancez le `-setup.exe` (ou le `.msi`). L’installeur n’est pas encore signé : si Windows affiche « Windows a protégé votre ordinateur », cliquez sur **Informations complémentaires**, puis **Exécuter quand même** ;
 - **Linux** : installez le `.deb`, ou rendez l’`.AppImage` exécutable et ouvrez-la.
 
-Vos projets restent sur votre ordinateur. Pour construire aussi le **site statique** d’un export, [Node.js](https://nodejs.org) doit être installé ; l’export des sources Astro fonctionne sans.
+Vos projets restent sur votre ordinateur. Tout, y compris la construction du **site statique** d’un export, fonctionne dans l’application, sans rien installer d’autre et sans connexion Internet.
 
 ## Étape 1 : créer le projet
 
@@ -89,9 +89,9 @@ Cliquez sur **Enregistrer** en haut à gauche, ou appuyez sur <kbd>⌘</kbd> <kb
 
 > Le Studio n’enregistre pas automatiquement. Il vous prévient si vous fermez l’onglet avec des modifications non enregistrées.
 
-## Étape 8 : exporter le site
+## Étape 8 : télécharger le site
 
-1. Ouvrez le menu **⋯** (Plus d’actions), à côté du bouton Enregistrer, et choisissez **Exporter le site (Astro)…**.
+1. Ouvrez le menu **⋯** (Plus d’actions), à côté du bouton Enregistrer, et choisissez **Télécharger le site (ZIP)…**.
 2. Le Studio commence par des **contrôles avant export**.
 
 ![Les contrôles avant export : trois avertissements](images/export.png)
@@ -104,10 +104,8 @@ Les **avertissements** n’empêchent pas d’exporter, mais ils méritent votre
 
 Les **erreurs bloquantes**, elles, doivent être corrigées avant l’export (une page liée qui n’existe plus, par exemple).
 
-3. Cochez **Construire aussi le site statique**, puis cliquez sur **Exporter**. Comptez une à quelques minutes.
-4. Deux liens **Télécharger (.tar.gz)** apparaissent :
-   - les **sources Astro**, pour un développeur qui voudrait reprendre le site ;
-   - le **site statique**, les fichiers HTML, CSS et images prêts à déposer chez un hébergeur.
+3. Cliquez sur **Préparer le ZIP**. Le Studio prépare le site en quelques secondes à quelques minutes, sans connexion Internet.
+4. Cliquez sur **Enregistrer le ZIP…**, puis choisissez le dossier et le nom du fichier. Le ZIP contient le site terminé, les pages, images et fichiers prêts à déposer chez un hébergeur. **Afficher dans le dossier** l’ouvre dans le Finder ou l’Explorateur. (Dans la version web du Studio, le bouton est **Télécharger le ZIP**.)
 
 Le chapitre [Publier et livrer](11-publish-and-deliver.md) explique la mise en ligne.
 

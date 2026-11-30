@@ -137,18 +137,19 @@ server {
 
 The Studio does not publish the site itself: it exports files, which you upload to any host. Nothing runs on the server and no link to the Studio remains. The details, for designers, are in the guide's [publishing chapter](docs/guide/11-publish-and-deliver.md).
 
-1. **Export**: in the Studio, **⋯** menu > **Export site (Astro)…**, tick **Also build the static site**, then **Export**. Fix the blocking errors of the checks before export first.
-2. **Retrieve** the static site: in the desktop application, the export dialog shows the folder on your computer; in the web version, download the archive (`.tar.gz`) and extract it. It contains the site ready to serve: HTML, CSS, images, `sitemap.xml`, `robots.txt`, `404.html`.
+1. **Download**: in the Studio, **⋯** menu > **Download the site (ZIP)…**, then **Prepare the ZIP** and **Download the ZIP**. Fix the blocking errors of the checks before export first. (**Export for a developer (Astro sources)…** gives the source code instead.)
+2. **Extract** the ZIP. It contains the site ready to serve: HTML, CSS, images, `sitemap.xml`, `robots.txt`, `404.html`, and the redirects (`.htaccess`, `_redirects`).
 3. **Upload the content** of the static folder (the files, not the folder) **to the root** of a domain or subdomain, not into a subfolder:
 
 | Hosting | Upload | 404 page |
 |---|---|---|
-| Shared hosting (Apache) | FTP/SFTP into `www`, `public_html` or `htdocs` | `.htaccess`: `ErrorDocument 404 /404.html` |
-| Netlify, Cloudflare Pages | Drag the folder into the deployment interface | Automatic |
+| Shared hosting (Apache) | FTP/SFTP into `www`, `public_html` or `htdocs` | Automatic (`.htaccess` included) |
+| Netlify | Drop the ZIP on Netlify Drop | Automatic |
+| Cloudflare Pages | Drag the extracted folder into the deployment interface | Automatic |
 | nginx | Copy into the site's `root` | `error_page 404 /404.html;` |
 | Any static file server | Copy the files | Depends on the server |
 
-4. **Redirects**: an internal redirect already exists in the static site as a forwarding page. For a real 301 redirect, and for redirects to another site, add the configuration provided in the **Astro sources**, `redirects/` folder (`.htaccess`, `_redirects` or `nginx.conf`).
+4. **Redirects**: Apache (`.htaccess`) and Netlify or Cloudflare Pages (`_redirects`) read the files included in the ZIP; for nginx, add `redirects/nginx.conf` of the **Astro sources**.
 5. **Update**: export again, then replace **all** the online files, after deleting the old content (otherwise a deleted page would stay reachable).
 
 The **Astro sources** archive is for a developer who wants to take the site over without the Studio: `npm ci && npm run build` produces the same site in `dist/`. Its `README.md` describes the pages, the tokens and the media. Once edited by hand, these sources cannot be imported back into the Studio.

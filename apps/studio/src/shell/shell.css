@@ -1200,6 +1200,46 @@ aside.panel {
 .export-result code {
   word-break: break-all;
 }
+.export-build code {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Publishing by SFTP (PU-07) */
+.publish-dialog {
+  width: min(560px, calc(100vw - 2 * var(--space-5)));
+}
+.publish-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+.publish-host {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+.publish-host code,
+.publish-removed code {
+  word-break: break-all;
+}
+.publish-removed {
+  max-height: 10em;
+  overflow: auto;
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-sm);
+}
+.export-log {
+  max-height: 12em;
+  overflow: auto;
+  font-size: var(--text-xs, 0.75rem);
+  white-space: pre-wrap;
+  word-break: break-all;
+}
 .dialog-actions {
   display: flex;
   justify-content: flex-end;

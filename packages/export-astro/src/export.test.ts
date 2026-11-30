@@ -130,7 +130,7 @@ describe('SEO, sitemap, robots, 404 and redirects (SB-08)', () => {
     expect(site_['public/sitemap.xml']).toContain('<loc>https://atelier.example/contact/</loc>');
     expect(site_['public/sitemap.xml']).not.toContain('mentions-legales');
     expect(site_['public/robots.txt']).toContain('Sitemap: https://atelier.example/sitemap.xml');
-    expect(site_['redirects/_redirects']).toBe(
+    expect(site_['public/_redirects']).toBe(
       '/ancien-contact/ /contact/ 301\n/blog https://blog.example/ 302\n' +
         '/private https://example.invalid/$http_cookie 301\n',
     );
@@ -141,6 +141,11 @@ describe('SEO, sitemap, robots, 404 and redirects (SB-08)', () => {
       'location = /private { return 301 "https://example.invalid/%24http_cookie"; }',
     );
     expect(site_['redirects/nginx.conf']).not.toContain('$http_cookie');
+    // Copied to dist/ by the build: a manual upload or a ZIP carries them (PU-02).
+    expect(site_['public/.htaccess']).toBe(
+      'ErrorDocument 404 /404.html\nRedirect 301 /ancien-contact/ /contact/\n' +
+        'Redirect 302 /blog https://blog.example/\nRedirect 301 /private https://example.invalid/$http_cookie\n',
+    );
   });
 });
 
