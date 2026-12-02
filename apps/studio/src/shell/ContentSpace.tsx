@@ -10,7 +10,7 @@ import {
   t,
   tm,
 } from '@ns/core';
-import { Database, History, Plus, Save, Settings2, Trash2 } from 'lucide-react';
+import { Database, History, Plus, Save, Settings2, Trash2, WandSparkles } from 'lucide-react';
 import { useCallback, useEffect, useId, useState } from 'react';
 import type { Inline } from '../rich.ts';
 import { Button } from '../ui/index.ts';
@@ -150,12 +150,6 @@ function Entries({ collection, onStructure }: { collection: Collection; onStruct
       <section className="content-main" aria-labelledby="content-title">
         <header className="content-header">
           <h2 id="content-title">{collection.name}</h2>
-          <Button size="sm" icon={Settings2} onClick={onStructure}>
-            {t('collections.structure')}
-          </Button>
-          <Button size="sm" variant="primary" icon={Plus} onClick={() => setOpen('new')}>
-            {t('collections.newEntry', { name: collection.singular })}
-          </Button>
         </header>
         <div className="content-filters">
           <input
@@ -210,21 +204,33 @@ function Entries({ collection, onStructure }: { collection: Collection; onStruct
           </table>
         )}
       </section>
-      {open && (
-        <EntryForm
-          key={open === 'new' ? 'new' : open.id}
-          collection={collection}
-          entry={open === 'new' ? null : open}
-          onSaved={(entry) => {
-            setOpen(entry);
-            void load();
-          }}
-          onClose={() => {
-            setOpen(null);
-            void load();
-          }}
-        />
-      )}
+      <aside className="panel content-form" aria-label={t('collections.entryPanel')}>
+        <div className="content-actions">
+          <Button size="sm" variant="primary" icon={Plus} onClick={() => setOpen('new')}>
+            {t('collections.newEntry', { name: collection.singular })}
+          </Button>
+          <Button size="sm" icon={Settings2} onClick={onStructure}>
+            {t('collections.structure')}
+          </Button>
+        </div>
+        {open ? (
+          <EntryForm
+            key={open === 'new' ? 'new' : open.id}
+            collection={collection}
+            entry={open === 'new' ? null : open}
+            onSaved={(entry) => {
+              setOpen(entry);
+              void load();
+            }}
+            onClose={() => {
+              setOpen(null);
+              void load();
+            }}
+          />
+        ) : (
+          <p className="hint content-pick">{t('collections.pick', { name: collection.singular })}</p>
+        )}
+      </aside>
     </>
   );
 }
@@ -246,8 +252,15 @@ function EntryForm(props: {
   const [input, setInput] = useState<EntryInput>(() =>
     entry ? { slug: entry.slug, status: entry.status, values: entry.values } : emptyInput(collection),
   );
-  /** A new entry's address follows its title until it is typed. */
+  /**
+   * The slug follows the title while it is empty or has not been typed. A saved entry keeps its slug
+   * (changing it changes the page's address): the Suggest button computes it again on demand.
+   */
   const [slugTouched, setSlugTouched] = useState(entry !== null);
+  const titleSlug = () => {
+    const value = titleField ? input.values[titleField.id] : null;
+    return slugOf(typeof value === 'string' ? value : '');
+  };
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -276,7 +289,7 @@ function EntryForm(props: {
     }
   };
   const submit = () => {
-    const checked = checkEntry(site, collection, input);
+    const checked = checkEntry(site, collection, input.slug ? input : { ...input, slug: titleSlug() });
     if (!checked.ok) {
       setErrors(Object.fromEntries(checked.errors.map((e) => [e.path, tm(e.message)])));
       setMessage(t('collections.invalid'));
@@ -290,7 +303,7 @@ function EntryForm(props: {
     ? entryTitle(collection, entry.values, entry.slug)
     : t('collections.newEntry', { name: collection.singular });
   return (
-    <aside className="panel content-form" aria-label={title}>
+    <section aria-label={title}>
       <h2 className="panel-title">{title}</h2>
       <form
         onSubmit={(e) => {
@@ -317,14 +330,28 @@ function EntryForm(props: {
             })}
           >
             {(id) => (
-              <input
-                id={id}
-                value={input.slug}
-                onChange={(e) => {
-                  setSlugTouched(true);
-                  setInput((i) => ({ ...i, slug: e.target.value }));
-                }}
-              />
+              <>
+                <input
+                  id={id}
+                  value={input.slug}
+                  autoCapitalize="off"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  onChange={(e) => {
+                    const slug = e.target.value.toLowerCase();
+                    setSlugTouched(slug !== '');
+                    setInput((i) => ({ ...i, slug }));
+                  }}
+                />
+                <Button
+                  size="sm"
+                  icon={WandSparkles}
+                  disabled={!titleSlug() || titleSlug() === input.slug}
+                  onClick={() => setInput((i) => ({ ...i, slug: titleSlug() }))}
+                >
+                  {t('collections.suggestSlug')}
+                </Button>
+              </>
             )}
           </Row>
           <Row label={t('collections.status')} error={errors.status} help={t('collections.statusHelp')}>
@@ -379,7 +406,7 @@ function EntryForm(props: {
           </Button>
         </div>
       </form>
-    </aside>
+    </section>
   );
 }
 
@@ -424,7 +451,13 @@ function EntryField(props: {
   switch (field.type) {
     case 'text':
       return row((id) => (
-        <input id={id} value={str} maxLength={field.maxLength} onChange={(e) => onChange(e.target.value)} />
+        <input
+          id={id}
+          value={str}
+          maxLength={field.maxLength}
+          autoCorrect="off"
+          onChange={(e) => onChange(e.target.value)}
+        />
       ));
     case 'longText':
       return row((id) => (

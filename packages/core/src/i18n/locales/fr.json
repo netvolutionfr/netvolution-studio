@@ -1754,6 +1754,9 @@
     },
     "space": "Contenu",
     "spaceTip": "Les collections et leurs fiches",
-    "onTheSite": "Sur le site"
+    "onTheSite": "Sur le site",
+    "suggestSlug": "Proposer",
+    "entryPanel": "Fiche",
+    "pick": "Choisissez une fiche dans le tableau, ou créez-en une nouvelle ({{name}})."
   }
 }

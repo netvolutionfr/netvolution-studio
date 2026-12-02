@@ -199,6 +199,7 @@ export function CollectionDialog(props: {
                   maxLength={120}
                   value={f.label}
                   placeholder={t('collections.newField')}
+                  autoCorrect="off"
                   autoFocus={f.id === added}
                   onChange={(e) => update(i, { ...f, label: e.target.value })}
                 />

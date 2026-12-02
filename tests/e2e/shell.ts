@@ -1421,6 +1421,18 @@ await check('CO-07 : collections, fiches, référence, version précédente', as
   await form.getByLabel('Statut').selectOption('ready');
   await form.getByRole('button', { name: 'Enregistrer' }).click();
   await page.getByRole('cell', { name: 'Chaises longues' }).waitFor({ timeout: 3000 });
+  // A second entry gets its slug from its title too.
+  await page.getByRole('button', { name: 'Catégorie : nouvelle fiche' }).click();
+  await form.getByLabel('Titre *').fill('Parasols');
+  await eventually(() => form.getByLabel('Slug').inputValue(), 'parasols', 'slug de la deuxième fiche');
+  await form.getByRole('button', { name: 'Enregistrer' }).click();
+  await page.getByRole('cell', { name: 'Parasols' }).waitFor({ timeout: 3000 });
+  // A saved entry keeps its slug; Proposer computes it again from the title.
+  await form.getByLabel('Titre *').fill('Parasols et ombrelles');
+  expect((await form.getByLabel('Slug').inputValue()) === 'parasols', 'slug conservé');
+  await form.getByRole('button', { name: 'Proposer' }).click();
+  expect((await form.getByLabel('Slug').inputValue()) === 'parasols-et-ombrelles', 'slug proposé');
+  await form.getByRole('button', { name: 'Fermer' }).click();
 
   await newCollection('Produits', 'Produit');
   await addField('Titre');

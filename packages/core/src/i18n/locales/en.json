@@ -1754,6 +1754,9 @@
     },
     "space": "Content",
     "spaceTip": "Collections and their entries",
-    "onTheSite": "On the site"
+    "onTheSite": "On the site",
+    "suggestSlug": "Suggest",
+    "entryPanel": "Entry",
+    "pick": "Choose an entry in the table, or create a new {{name}}."
   }
 }
