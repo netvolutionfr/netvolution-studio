@@ -167,7 +167,7 @@ private instance), `ADR-0017` (decorative styles: borders, shadows, gradients, b
 (marquee and carousel), `ADR-0023` (custom CSS: project stylesheet and classes), `ADR-0024` (internationalization:
 message catalogs, English by default, French kept), `ADR-0025` (direct editing in the canvas: text in place, moving
 with the pointer), `ADR-0026` (contact form: native `<form>` sent to a configurable address), `ADR-0027` (device preview on the
-local network: QR code, read-only, live), `ADR-0028` (desktop application: Tauri, Studio server as a Node sidecar), `ADR-0029` (publishing: offline build, SFTP, secrets in the system keychain); `ADR-0030` (updates of the desktop application: signed, from the published releases; not implemented yet); `ADR-0031` (Editor mode, proposed); `ADR-0032` (content collections: local SQLite, Astro content collections in the export, proposed); "JavaScript islands"
+local network: QR code, read-only, live), `ADR-0028` (desktop application: Tauri, Studio server as a Node sidecar), `ADR-0029` (publishing: offline build, SFTP, secrets in the system keychain); `ADR-0030` (updates of the desktop application: signed, from the published releases; not implemented yet); `ADR-0031` (Editor mode; not implemented yet); `ADR-0032` (content collections: local SQLite, Astro content collections in the export; not implemented yet); "JavaScript islands"
 addendum of `ADR-0002`.
 
 Record ADRs in `docs/architecture/adr/`, in English, with English file names. `npm run check` verifies the relative

@@ -1,6 +1,6 @@
 # ADR-0032 — Content collections: local SQLite, Astro content collections in the export
 
-**Status:** Proposed · **Date:** 12/02/2026 · **Ref.:** CLAUDE §4, §6, §8, ADR-0004, ADR-0008, ADR-0020 · **Specification:** [08-content-collections.md](../../specifications/08-content-collections.md)
+**Status:** Accepted on 12/02/2026 · **Date:** 12/02/2026 · **Ref.:** CLAUDE §4, §6, §8, ADR-0004, ADR-0008, ADR-0020 · **Specification:** [08-content-collections.md](../../specifications/08-content-collections.md)
 
 ## Context
 

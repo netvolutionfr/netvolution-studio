@@ -1,6 +1,6 @@
 # ADR-0031 — Editor mode: content-only editing enforced in the Editor Core
 
-**Status:** Proposed · **Date:** 12/02/2026 · **Ref.:** CLAUDE §4, §8, ADR-0003, ADR-0011, ADR-0013 · **Specification:** [07-editor-mode.md](../../specifications/07-editor-mode.md)
+**Status:** Accepted on 12/02/2026 · **Date:** 12/02/2026 · **Ref.:** CLAUDE §4, §8, ADR-0003, ADR-0011, ADR-0013 · **Specification:** [07-editor-mode.md](../../specifications/07-editor-mode.md)
 
 ## Context
 

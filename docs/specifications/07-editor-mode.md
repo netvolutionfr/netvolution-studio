@@ -3,7 +3,7 @@
 **Document:** `docs/specifications/07-editor-mode.md`
 **Version:** 1.0
 **Depends on:** `02-site-builder.md`, `03-creative-studio.md` (CS-03 reusable components), `04-direct-editing.md`, ADR-0003 (commands), ADR-0011 (symbol parameters)
-**Decision:** [ADR-0031](../architecture/adr/ADR-0031-editor-mode.md) (proposed)
+**Decision:** [ADR-0031](../architecture/adr/ADR-0031-editor-mode.md) (accepted)
 
 ## 1. Starting point
 
