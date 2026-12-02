@@ -32,7 +32,7 @@ describe('checkEntry', () => {
   it('accepts a valid entry and normalizes empty values to null', () => {
     const r = checkEntry(site, products, {
       slug: 'blue-chair',
-      status: 'published',
+      status: 'ready',
       values: {
         name: 'Chair',
         price: 12.5,
@@ -51,7 +51,7 @@ describe('checkEntry', () => {
 
   it('requires fields only to publish', () => {
     expect(checkEntry(site, products, { slug: 'a', status: 'draft', values: {} }).ok).toBe(true);
-    const r = checkEntry(site, products, { slug: 'a', status: 'published', values: {} });
+    const r = checkEntry(site, products, { slug: 'a', status: 'ready', values: {} });
     expect(!r.ok && r.errors.map((e) => [e.path, e.message.key])).toEqual([
       ['values.name', 'entries.required'],
     ]);

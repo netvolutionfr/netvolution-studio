@@ -1670,7 +1670,7 @@
     "option": "Valeur hors des options",
     "reference": "Référence d’entrée invalide",
     "required": "Obligatoire pour publier",
-    "status": "Statut attendu : brouillon ou publié",
+    "status": "Statut attendu : brouillon ou prête",
     "unknownField": "Champ inconnu"
   }
 }

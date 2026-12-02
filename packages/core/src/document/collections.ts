@@ -79,7 +79,7 @@ export const collectionSchema = z.strictObject({
 export type Field = z.infer<typeof fieldSchema>;
 export type FieldType = Field['type'];
 export type Collection = z.infer<typeof collectionSchema>;
-export type EntryStatus = 'draft' | 'published';
+export type EntryStatus = 'draft' | 'ready';
 export type EntryValue =
   | z.infer<typeof linkSchema>
   | z.infer<typeof paragraphsSchema>
@@ -162,7 +162,7 @@ function checkValue(site: Site, field: Field, value: unknown): { value: EntryVal
 }
 
 /**
- * Checks an entry against its collection. Required fields are enforced on published entries only:
+ * Checks an entry against its collection. Required fields are enforced on ready entries only:
  * a draft may be incomplete.
  */
 export function checkEntry(
@@ -174,7 +174,7 @@ export function checkEntry(
   const raw = (typeof input === 'object' && input !== null ? input : {}) as Record<string, unknown>;
   const slug = entrySlugSchema.safeParse(raw.slug);
   if (!slug.success) errors.push({ path: 'slug', message: msg('schema.slug') });
-  const status = raw.status === 'draft' || raw.status === 'published' ? raw.status : null;
+  const status = raw.status === 'draft' || raw.status === 'ready' ? raw.status : null;
   if (!status) errors.push({ path: 'status', message: msg('entries.status') });
   const values = (typeof raw.values === 'object' && raw.values !== null ? raw.values : {}) as Record<
     string,
@@ -191,7 +191,7 @@ export function checkEntry(
       errors.push({ path: `values.${field.id}`, message: checked });
       continue;
     }
-    if (checked.value === null && field.required && status === 'published')
+    if (checked.value === null && field.required && status === 'ready')
       errors.push({ path: `values.${field.id}`, message: msg('entries.required') });
     out[field.id] = checked.value;
   }

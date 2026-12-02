@@ -1670,7 +1670,7 @@
     "option": "Value not among the options",
     "reference": "Invalid entry reference",
     "required": "Required to publish",
-    "status": "Status expected: draft or published",
+    "status": "Status expected: draft or ready",
     "unknownField": "Unknown field"
   }
 }

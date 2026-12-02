@@ -86,7 +86,7 @@ describe('content collections', () => {
     const { id } = await project([categories, products]);
     const cat = await call('POST', entries(id, 'categories'), {
       slug: 'chairs',
-      status: 'published',
+      status: 'ready',
       values: { title: 'Chairs' },
     });
     expect(cat.status).toBe(201);
@@ -94,7 +94,7 @@ describe('content collections', () => {
 
     const input = {
       slug: 'blue-chair',
-      status: 'published',
+      status: 'ready',
       values: { title: 'Blue chair', price: 120, category: cat.body.id },
     };
     const product = await call('POST', entries(id, 'products'), input);
@@ -104,7 +104,7 @@ describe('content collections', () => {
     expect((await call('POST', entries(id, 'products'), input)).status).toBe(409);
     const invalid = await call('POST', entries(id, 'products'), {
       slug: 'x',
-      status: 'published',
+      status: 'ready',
       values: { price: -1 },
     });
     expect(invalid.status).toBe(422);
@@ -178,7 +178,7 @@ describe('content collections', () => {
     const { id } = await project([categories, products]);
     const cat = await call('POST', entries(id, 'categories'), {
       slug: 'chairs',
-      status: 'published',
+      status: 'ready',
       values: { title: 'Chairs' },
     });
     await call('POST', entries(id, 'products'), {

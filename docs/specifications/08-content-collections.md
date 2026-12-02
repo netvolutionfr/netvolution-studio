@@ -16,7 +16,7 @@
 **Collections of entries, stored in a local SQLite database of the project, poured into templates designed in the canvas, and exported as a static site.**
 
 - **The designer defines the structure** (a collection and its fields), **then the templates** (a list, a detail page), **then the content is entered** in forms, not in the canvas.
-- **Static output.** The export turns every published entry into pre-rendered HTML. The public site never queries a database (00-foundations §3.5): a change of content is published by building again.
+- **Static output.** The export turns every ready entry into pre-rendered HTML. The public site never queries a database (00-foundations §3.5): a change of content goes online with a new build.
 - **Reversible.** The exported Astro sources carry the data as readable files with a typed schema (Astro content collections), understandable and editable without Netvolution (CLAUDE §1, §6).
 - **No new dependency for the database.** Node's built-in `node:sqlite` module (Node 26, bundled in the desktop application, present in the Docker image) reads and writes the database. Checked: SQLite 3.53 through `DatabaseSync`, no warning.
 
@@ -39,8 +39,8 @@ A collection has an id, a name, a singular label ("Article"), a slug field, and 
 | `select` | TEXT | One value among the options declared |
 | `reference` | TEXT | Id of **one** entry of another collection (a product's category, an article's author) |
 
-- Every field has a stable id, a label, `required`, and an optional help text. The id never changes: renaming a field only changes its label. `required` applies to published entries: a draft may be incomplete.
-- Every entry has system fields: `id`, `slug`, `status` (`draft` or `published`), `createdAt`, `updatedAt`. No scheduled publishing in this version (§10, D5).
+- Every field has a stable id, a label, `required`, and an optional help text. The id never changes: renaming a field only changes its label. `required` applies to ready entries: a draft may be incomplete.
+- Every entry has system fields: `id`, `slug`, `status` (`draft` or `ready`: only ready entries are exported; "publish" means sending the site to a host, GLOSSARY.md), `createdAt`, `updatedAt`. No scheduled publishing in this version (§10, D5).
 
 ### CO-02 — Storage
 
@@ -71,7 +71,7 @@ A new container component, `collection-list`:
 
 ### CO-05 — Detail pages
 
-- A page can be the **template of a collection**: its URL contains the entry's slug (`blog/{slug}`), one page is generated per published entry.
+- A page can be the **template of a collection**: its URL contains the entry's slug (`blog/{slug}`), one page is generated per ready entry.
 - Its nodes are bound to the fields of the current entry; a collection list inside it can filter on the current entry (other articles by the same author, related products).
 - **SEO of the generated pages:** title, description and image come from fields chosen by the designer (SB-08); the sitemap lists every generated page.
 - A link to an entry (`link` of kind `entry`) is resolved to the URL of its detail page; a link to a deleted or draft entry is reported by the checks.
@@ -99,16 +99,16 @@ The editorial assistant (CS-08) can propose an entry or rewrite a field, through
 
 ### CO-09 — Astro sources and static build
 
-- The data of the published entries is written to `src/content/<collection>.json`, with `src/content.config.ts` declaring each collection with Astro's `file()` loader and its schema (zod): typed, readable, editable without the Studio.
+- The data of the ready entries is written to `src/content/<collection>.json`, with `src/content.config.ts` declaring each collection with Astro's `file()` loader and its schema (zod): typed, readable, editable without the Studio.
 - Lists are generated from the content collection (`getCollection`, filter, sort, `paginate()`); detail pages are `src/pages/<path>/[slug].astro` with `getStaticPaths`.
 - Drafts are left out at export time.
 - Media referenced by entries are exported like the others (SB-10), with their variants.
 - The README of the export explains where the data is and how to add an entry by hand.
-- **A copy of the database** goes with the sources, `data/content.sqlite` (§10, D8): the published entries only (no draft, no previous version), for reuse in other tools. It is outside `public/`, so never part of the static build, the ZIP or a publishing.
+- **A copy of the database** goes with the sources, `data/content.sqlite` (§10, D8): the ready entries only (no draft, no previous version), for reuse in other tools. It is outside `public/`, so never part of the static build, the ZIP or a publishing.
 
 ### CO-10 — Checks (SB-11)
 
-Errors: required field empty in a published entry, reference to a missing entry, slug conflicting with a page, binding to a removed field or of an incompatible type. Warnings: picture without alternative text, collection without detail page whose entries are linked, list whose filter matches nothing.
+Errors: required field empty in a ready entry, reference to a missing entry, slug conflicting with a page, binding to a removed field or of an incompatible type. Warnings: picture without alternative text, collection without detail page whose entries are linked, list whose filter matches nothing.
 
 ## 7. Security and performance
 
@@ -148,6 +148,6 @@ Settled on 12/02/2026:
 5. **Scheduled publishing:** not now.
 6. **Type changes of a field:** never in this version; safe conversions possibly later.
 7. **History of an entry:** the previous version only.
-8. **Data in the export:** the JSON of the content collections, and a copy of `content.sqlite` with the published entries.
+8. **Data in the export:** the JSON of the content collections, and a copy of `content.sqlite` with the ready entries.
 9. **Volumes:** hundreds of entries; thousands are not the target of this kind of site.
 10. **Editor mode:** the editor enters content (07-editor-mode.md, EM-05); the structure of the collections is reserved to Creator mode.
