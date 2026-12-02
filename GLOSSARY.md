@@ -12,6 +12,10 @@ _Avoid_: template, model (alone)
 A page the designer marks so that an editor can create new pages from it.
 _Avoid_: page model, template (alone)
 
+**Slug** (FR: *slug*, kept in English):
+The last part of the web address of a page or of an entry's page, such as `transat-bleu`.
+_Avoid_: address (alone), URL, permalink
+
 **Included page** (FR: *page incluse*):
 A page that is part of the exported site; a page that is not included stays in the project only.
 _Avoid_: published page

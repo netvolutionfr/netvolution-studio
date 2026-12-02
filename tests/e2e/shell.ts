@@ -1417,7 +1417,7 @@ await check('CO-07 : collections, fiches, référence, version précédente', as
   const form = page.locator('.content-form');
   await page.getByRole('button', { name: 'Catégorie : nouvelle fiche' }).click();
   await form.getByLabel('Titre *').fill('Chaises longues');
-  expect((await form.getByLabel('Adresse web').inputValue()) === 'chaises-longues', 'adresse proposée');
+  expect((await form.getByLabel('Slug').inputValue()) === 'chaises-longues', 'adresse proposée');
   await form.getByLabel('Statut').selectOption('ready');
   await form.getByRole('button', { name: 'Enregistrer' }).click();
   await page.getByRole('cell', { name: 'Chaises longues' }).waitFor({ timeout: 3000 });
