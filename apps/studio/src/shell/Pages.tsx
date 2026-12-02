@@ -1,5 +1,8 @@
 import {
+  collectionById,
   contentText,
+  type Detail,
+  detailSeoFields,
   type EditorStore,
   freeSlug,
   isPicture,
@@ -388,6 +391,9 @@ export function PageSettings() {
           </Button>
         )}
       </Section>
+      {!isHome && (doc.collections?.length ?? 0) > 0 && (
+        <DetailSection key={`${page.id}-detail`} pageId={page.id} />
+      )}
       <SeoSection key={page.id} pageId={page.id} />
       <Section title={t('pages.site')}>
         <TextField
@@ -408,6 +414,82 @@ export function PageSettings() {
       </Section>
       <RedirectsSection />
     </>
+  );
+}
+
+/**
+ * Detail page of a collection (CO-05): one page per ready entry, under the page's address, its search
+ * title, description and sharing image taken from fields of the entry.
+ */
+function DetailSection({ pageId }: { pageId: string }) {
+  const store = useStore();
+  const doc = useEditor((s) => s.doc);
+  const page = doc.pages.find((p) => p.id === pageId);
+  if (!page) return null;
+  const detail = page.detail;
+  const collection = detail && collectionById(doc, detail.collection);
+  const set = (next: Detail | null) =>
+    store.dispatch('updatePage', { id: page.id, detail: next }, t('detail.done'));
+  const defaults = collection && detail && detailSeoFields(collection, { collection: collection.id });
+  const choice = (key: 'title' | 'description' | 'image', label: string, types: readonly string[]) => {
+    if (!collection || !detail) return null;
+    const fallback = defaults?.[key];
+    return (
+      <label className="field field-stack">
+        <span className="field-label">{label}</span>
+        <select
+          value={detail[key] ?? ''}
+          onChange={(e) => {
+            const { [key]: _, ...rest } = detail;
+            set(e.target.value ? { ...rest, [key]: e.target.value } : rest);
+          }}
+        >
+          <option value="">
+            {fallback ? t('detail.default', { field: fallback.label }) : t('detail.noField')}
+          </option>
+          {collection.fields
+            .filter((f) => types.includes(f.type))
+            .map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.label}
+              </option>
+            ))}
+        </select>
+      </label>
+    );
+  };
+  return (
+    <Section title={t('detail.title')}>
+      <label className="field field-stack">
+        <span className="field-label">{t('detail.collection')}</span>
+        <select
+          value={detail?.collection ?? ''}
+          onChange={(e) => set(e.target.value ? { collection: e.target.value } : null)}
+        >
+          <option value="">{t('detail.none')}</option>
+          {(doc.collections ?? []).map((c) => (
+            <option
+              key={c.id}
+              value={c.id}
+              disabled={doc.pages.some((p) => p.id !== page.id && p.detail?.collection === c.id)}
+            >
+              {c.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      {collection && (
+        <>
+          <p className="hint">
+            {t('detail.hint')}
+            <code>{pagePath(page.slug ? `${page.slug}/slug` : 'slug')}</code>
+          </p>
+          {choice('title', t('detail.seoTitle'), ['text'])}
+          {choice('description', t('detail.seoDescription'), ['text', 'longText'])}
+          {choice('image', t('detail.seoImage'), ['image'])}
+        </>
+      )}
+    </Section>
   );
 }
 

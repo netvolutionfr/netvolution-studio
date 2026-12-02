@@ -3,7 +3,9 @@ import { type Message, msg } from '../i18n/index.ts';
 import type { Registry } from '../registry/registry.ts';
 import { pageRoots } from '../style/css.ts';
 import { backgroundAssets } from '../style/schema.ts';
-import { assetLinkTargets, type Link, pageLinkTargets, pagePath } from './links.ts';
+import { entryPathConflicts } from './bindings.ts';
+import type { Entry } from './collections.ts';
+import { assetLinkTargets, entryLinkTargets, type Link, pageLinkTargets, pagePath } from './links.ts';
 import { type Diagnostic, loadSite } from './load.ts';
 import { nodeAtPath, type Site, subtree } from './schema.ts';
 
@@ -24,6 +26,8 @@ export function checkSite(
   registry: Registry,
   /** Files of the media folder; with their size in bytes, heavy background images are reported. */
   presentFiles?: ReadonlySet<string> | ReadonlyMap<string, number>,
+  /** Entries by collection, drafts included (CO-05): links to entries and addresses of their pages. */
+  entries?: Readonly<Record<string, readonly Entry[]>>,
 ): { site: Site | null; checks: Check[] } {
   const loaded = loadSite(input, registry);
   if (!loaded.ok) return { site: null, checks: loaded.diagnostics.map((d) => ({ ...d, severity: 'error' })) };
@@ -48,7 +52,24 @@ export function checkSite(
     }
     for (const href of placeholderLinks(value))
       warn('empty-link', msg('checks.emptyLink', { where, href }), path, pageId);
+    if (!entries) return;
+    for (const target of entryLinkTargets(value)) {
+      const entry = entries[target.collection]?.find((e) => e.id === target.entryId);
+      const name = site.collections?.find((c) => c.id === target.collection)?.name ?? target.collection;
+      if (!entry) error('entry-link-missing', msg('checks.entryLinkMissing', { where }), path, pageId);
+      else if (!site.pages.some((p) => p.publish && p.detail?.collection === target.collection))
+        warn('entry-link-no-detail', msg('checks.entryLinkNoDetail', { where, name }), path, pageId);
+      else if (entry.status !== 'ready')
+        warn('entry-link-draft', msg('checks.entryLinkDraft', { where, slug: entry.slug }), path, pageId);
+    }
   };
+  if (entries) {
+    const ready = Object.fromEntries(
+      Object.entries(entries).map(([c, list]) => [c, list.filter((e) => e.status === 'ready')]),
+    );
+    for (const path of entryPathConflicts(site, ready))
+      error('entry-slug-conflict', msg('checks.entrySlugConflict', { path }), ['pages']);
+  }
   const exportedRoots = new Set<string>();
   for (const page of published) {
     const nodes = pageRoots(site, page.id).flatMap((r) => subtree(site, r));
@@ -56,7 +77,8 @@ export function checkSite(
     const label = msg('checks.page', { title: page.title || pagePath(page.slug) });
     if (!page.title.trim() && !page.seo?.title)
       warn('no-title', msg('checks.noTitle', { label }), ['pages'], page.id);
-    if (!page.seo?.description)
+    // A detail page takes its description from a field of each entry.
+    if (!page.seo?.description && !page.detail)
       warn('no-description', msg('checks.noDescription', { label }), ['pages'], page.id);
     if ((page.seo?.title ?? '').length > 60)
       warn('long-title', msg('checks.longTitle', { label }), ['pages'], page.id);

@@ -1500,6 +1500,41 @@ await check('CO-04 : liste de fiches liée aux champs, fiches prêtes dans le ca
   await eventually(() => list.locator('h3').first().textContent(), 'Chaises longues', 'liée de nouveau');
 });
 
+await check('CO-05 : page de fiche, fiche affichée, lien vers une fiche', async () => {
+  const pages = page.locator('.pages');
+  await pages.getByRole('button', { name: 'Ajouter une page' }).click();
+  await page.keyboard.press('Escape');
+  await page.getByLabel('Titre', { exact: true }).fill('Catégorie');
+  await page.getByLabel('Titre', { exact: true }).blur();
+  await page.getByLabel('Adresse (slug)').fill('categories');
+  await page.getByLabel('Adresse (slug)').blur();
+  await page.getByLabel('Page de fiche de la collection').selectOption({ label: 'Catégories' });
+  await page.getByText('Une page par fiche prête').waitFor({ timeout: 2000 });
+  expect(
+    (await page.locator('.hint code', { hasText: '/categories/slug/' }).count()) === 1,
+    'adresse des fiches',
+  );
+  // Un titre lié au champ de la fiche affichée (la seule prête).
+  await page.locator('.library').getByRole('button', { name: 'Titre', exact: true }).click();
+  const inspector = page.locator('.inspector');
+  await inspector.getByLabel('Lier « Texte » à un champ').selectOption({ label: 'Titre' });
+  await eventually(() => canvas.locator('h2, h1').first().textContent(), 'Chaises longues', 'fiche affichée');
+  await eventually(
+    () => page.getByLabel('Fiche affichée').locator('option:checked').textContent(),
+    'Chaises longues',
+    'sélecteur de fiche',
+  );
+  // Un bouton de l’accueil mène à la page de la fiche.
+  await pages.locator('.pages-item').first().click();
+  await page.locator('.library').getByRole('button', { name: 'Bouton', exact: true }).click();
+  await page.getByLabel('Lien', { exact: true }).selectOption({ label: 'Chaises longues' });
+  await eventually(
+    () => canvas.locator('.ns-button[href="/categories/chaises-longues/"]').count(),
+    1,
+    'lien vers la fiche',
+  );
+});
+
 await check('Aucune erreur dans la console (hors échecs réseau provoqués par les tests)', async () => {
   const expected = /ERR_FAILED|status of 409|status of 412|status of 415|status of 422/;
   const unexpected = errors.filter((e) => !expected.test(e));

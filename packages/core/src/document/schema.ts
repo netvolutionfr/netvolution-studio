@@ -4,7 +4,7 @@ import { CUSTOM_CSS_MAX } from '../style/custom.ts';
 import { styleDeclsSchema } from '../style/schema.ts';
 import { familyNameSchema, tokensSchema } from '../style/tokens.ts';
 import { animationSchema } from './animations.ts';
-import { COLLECTIONS_MAX, collectionSchema, fieldIdSchema } from './collections.ts';
+import { COLLECTIONS_MAX, collectionIdSchema, collectionSchema, fieldIdSchema } from './collections.ts';
 import { entityIdSchema } from './ids.ts';
 import { linkSchema } from './links.ts';
 
@@ -154,7 +154,21 @@ export const pageSchema = z.strictObject({
   /** Header/footer of this page; absent = site default, null = none. */
   layouts: layoutChoiceSchema.optional(),
   seo: z.lazy(() => seoSchema).optional(),
+  /**
+   * Detail page of a collection (CO-05): one page per ready entry at `<slug>/<entry slug>`, the page
+   * itself is never published alone. The SEO fields default to the first text, the next text and the
+   * first picture of the collection.
+   */
+  detail: z.lazy(() => detailSchema).optional(),
 });
+
+export const detailSchema = z.strictObject({
+  collection: collectionIdSchema,
+  title: fieldIdSchema.optional(),
+  description: fieldIdSchema.optional(),
+  image: fieldIdSchema.optional(),
+});
+export type Detail = z.infer<typeof detailSchema>;
 
 /** Search and sharing metadata of a page (SB-08); absent fields fall back to the page and site. */
 export const seoSchema = z.strictObject({

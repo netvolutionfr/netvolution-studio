@@ -12,11 +12,12 @@ import {
   entryIdSchema,
   type Field,
 } from './collections.ts';
+import { pagePath } from './links.ts';
 import type { Inline } from './rich.ts';
-import type { DocNode, Site } from './schema.ts';
+import type { Detail, DocNode, Page, Site } from './schema.ts';
 
-/** The entry a node is rendered with: one repetition of a collection list. */
-export type EntryScope = { collection: Collection; values: Entry['values'] };
+/** The entry a node is rendered with: one repetition of a collection list, or a detail page's entry. */
+export type EntryScope = { collection: Collection; id: string; values: Entry['values'] };
 
 const TEXTUAL = new Set<Field['type']>(['text', 'longText', 'number', 'date', 'dateTime', 'select']);
 
@@ -122,7 +123,8 @@ export type ListQuery = {
   sortDir: 'asc' | 'desc';
   limit: number;
   filterField: string;
-  filterOp: 'equals' | 'contains' | 'before' | 'after';
+  /** `sameAs`: same value as the current entry's field; `refersTo`: the field references the current entry. */
+  filterOp: 'equals' | 'contains' | 'before' | 'after' | 'sameAs' | 'refersTo';
   filterValue: string;
 };
 /** Sort keys that are not fields. */
@@ -139,14 +141,25 @@ const compare = (a: unknown, b: unknown) =>
           ? a - b
           : String(a).localeCompare(String(b));
 
-/** The entries a list shows, in order; an unknown filter or sort field is ignored. */
-export function selectEntries(collection: Collection, entries: readonly Entry[], q: ListQuery): Entry[] {
-  const filter = collection.fields.find((f) => f.id === q.filterField);
+/**
+ * The entries a list shows, in order; an unknown filter or sort field is ignored, as is a filter on the
+ * current entry without one (outside a detail page). The current entry is never listed with it.
+ */
+export function selectEntries(
+  collection: Collection,
+  entries: readonly Entry[],
+  q: ListQuery,
+  current?: EntryScope,
+): Entry[] {
+  const relative = q.filterOp === 'sameAs' || q.filterOp === 'refersTo';
+  const filter = relative && !current ? undefined : collection.fields.find((f) => f.id === q.filterField);
   const wanted = q.filterValue.trim().toLowerCase();
   const kept = filter
     ? entries.filter((e) => {
         const v = e.values[filter.id];
         if (v === null || v === undefined) return false;
+        if (q.filterOp === 'refersTo') return v === current?.id;
+        if (q.filterOp === 'sameAs') return e.id !== current?.id && v === current?.values[filter.id];
         if (q.filterOp === 'contains')
           return (fieldText(filter, v, 'en') ?? '').toLowerCase().includes(wanted);
         if (q.filterOp === 'equals') return String(v).toLowerCase() === wanted;
@@ -198,17 +211,94 @@ export function listItems(
   site: Site,
   node: DocNode,
   entries: Readonly<Record<string, readonly Entry[]>> | undefined,
+  /** The entry of the detail page the list is on, for the filters on the current entry. */
+  current?: EntryScope,
 ): { key: string; id: string; scope?: EntryScope }[] {
   const plain = node.children.map((id) => ({ key: id, id }));
   const q = node.props as unknown as ListQuery;
   const collection = q.collection ? collectionById(site, q.collection) : undefined;
   const [template, empty] = node.children;
   if (!collection || !template) return plain;
-  const selected = selectEntries(collection, entries?.[collection.id] ?? [], q);
+  const selected = selectEntries(collection, entries?.[collection.id] ?? [], q, current);
   if (!selected.length) return [{ key: (empty ?? template) as string, id: (empty ?? template) as string }];
   return selected.map((e) => ({
     key: `${e.id}-${template}`,
     id: template,
-    scope: { collection, values: e.values },
+    scope: { collection, id: e.id, values: e.values },
   }));
+}
+
+/** Fields giving the title, description and sharing image of a detail page: chosen, else the defaults. */
+export function detailSeoFields(collection: Collection, detail: Detail) {
+  const field = (id: string | undefined) => collection.fields.find((f) => f.id === id);
+  const texts = collection.fields.filter((f) => f.type === 'text');
+  const title = field(detail.title) ?? texts[0];
+  const description =
+    field(detail.description) ??
+    collection.fields.find((f) => f !== title && (f.type === 'text' || f.type === 'longText'));
+  const image = field(detail.image) ?? collection.fields.find((f) => f.type === 'image');
+  return { title, description, image };
+}
+
+/** A page as rendered: a page of the site, or the detail page of one entry (CO-05). */
+export type RenderedPage = { page: Page; entry?: EntryScope };
+
+/**
+ * Pages rendered for the published site: the published pages, except detail pages, which give one
+ * page per ready entry instead, at `<slug>/<entry slug>`, with the SEO metadata of its fields.
+ */
+export function renderedPages(
+  site: Site,
+  entries: Readonly<Record<string, readonly Entry[]>> | undefined,
+): RenderedPage[] {
+  return site.pages
+    .filter((p) => p.publish)
+    .flatMap((page): RenderedPage[] => {
+      if (!page.detail) return [{ page }];
+      const collection = collectionById(site, page.detail.collection);
+      if (!collection) return [];
+      const seo = detailSeoFields(collection, page.detail);
+      const lang = site.settings.lang;
+      return (entries?.[collection.id] ?? []).map((e) => {
+        const text = (f: Field | undefined) => (f ? fieldText(f, e.values[f.id], lang) : null) ?? undefined;
+        const image = seo.image && e.values[seo.image.id];
+        return {
+          page: {
+            ...page,
+            slug: page.slug ? `${page.slug}/${e.slug}` : e.slug,
+            title: text(seo.title) ?? e.slug,
+            seo: {
+              ...page.seo,
+              title: text(seo.title)?.slice(0, 120),
+              description: text(seo.description)?.slice(0, 320),
+              image: typeof image === 'string' && site.assets[image] ? image : page.seo?.image,
+            },
+          },
+          entry: { collection, id: e.id, values: e.values },
+        };
+      });
+    });
+}
+
+/** Paths of the pages generated for entries that collide with a page of the site (or each other). */
+export function entryPathConflicts(site: Site, entries: Readonly<Record<string, readonly Entry[]>>) {
+  const taken = new Set(site.pages.filter((p) => !p.detail).map((p) => pagePath(p.slug)));
+  return renderedPages(site, entries)
+    .filter((r) => r.entry)
+    .map((r) => pagePath(r.page.slug))
+    .filter((path) => taken.has(path));
+}
+
+/** Entry shown by a detail page in the canvas (CO-06): the chosen one if ready, else the first. */
+export function detailEntry(
+  site: Site,
+  pageId: string,
+  entries: Readonly<Record<string, readonly Entry[]>> | undefined,
+  chosen?: string,
+): EntryScope | undefined {
+  const detail = site.pages.find((p) => p.id === pageId)?.detail;
+  const collection = detail && collectionById(site, detail.collection);
+  const list = collection ? (entries?.[collection.id] ?? []) : [];
+  const entry = list.find((e) => e.id === chosen) ?? list[0];
+  return collection && entry ? { collection, id: entry.id, values: entry.values } : undefined;
 }

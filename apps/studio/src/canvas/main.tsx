@@ -3,6 +3,7 @@ import {
   animationConfig,
   type CanvasMessage,
   customCss,
+  detailEntry,
   loadSite,
   MEDIA_PATH,
   pageRoots,
@@ -221,6 +222,7 @@ function renderPage(data: Extract<ShellMessage, { type: 'render' }>) {
   style.textContent =
     toCss(result.doc, registry, pageRoots(result.doc, pageId), mediaBase) +
     customCss(result.doc, mediaBase ?? MEDIA_PATH);
+  const entries = validEntries(result.doc, data.entries);
   flushSync(() =>
     root.render(
       <DocumentView
@@ -228,7 +230,8 @@ function renderPage(data: Extract<ShellMessage, { type: 'render' }>) {
         site={result.doc}
         pageId={pageId}
         mediaBase={mediaBase}
-        entries={validEntries(result.doc, data.entries)}
+        entries={entries}
+        entry={detailEntry(result.doc, pageId, entries, data.entry)}
       />,
     ),
   );

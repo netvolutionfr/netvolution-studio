@@ -13,7 +13,9 @@ import {
   type Asset,
   assetSchema,
   customClassSchema,
+  type Detail,
   type DocNode,
+  detailSchema,
   entityIdSchema,
   type Instance,
   instanceSchema,
@@ -438,6 +440,7 @@ export const updatePage: Command<{
   slug?: string | undefined;
   publish?: boolean | undefined;
   seo?: Seo | null | undefined;
+  detail?: Detail | null | undefined;
 }> = {
   name: 'updatePage',
   params: z.strictObject({
@@ -447,13 +450,18 @@ export const updatePage: Command<{
     publish: z.boolean().optional(),
     /** Replaces the page's SEO metadata (checked by the validation after the command); null removes it. */
     seo: z.record(z.string(), z.unknown()).nullable().optional(),
+    /** Makes the page the detail page of a collection (CO-05); null makes it an ordinary page again. */
+    detail: detailSchema.nullable().optional(),
   }),
-  apply(doc, { id, seo, ...patch }) {
+  apply(doc, { id, seo, detail, ...patch }) {
     const page = findPage(doc, id);
     if (!page) return fail('not-found', msg('errors.missingPage', { id }));
     const defined = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined));
-    const { seo: current, ...rest } = { ...page, ...defined };
-    const next = seo === null ? rest : { ...rest, ...((seo ?? current) && { seo: (seo ?? current) as Seo }) };
+    const { seo: current, detail: currentDetail, ...rest } = { ...page, ...defined };
+    const withSeo =
+      seo === null ? rest : { ...rest, ...((seo ?? current) && { seo: (seo ?? current) as Seo }) };
+    const kept = detail === null ? undefined : (detail ?? currentDetail);
+    const next = kept ? { ...withSeo, detail: kept } : withSeo;
     return { ok: true, doc: withPage(doc, next) };
   },
 };
@@ -727,6 +735,8 @@ export const removeCollection: Command<{ id: string }> = {
       );
     if (Object.values(doc.nodes).some((n) => n.type === 'collection-list' && n.props.collection === id))
       return fail('not-allowed', msg('errors.collectionInList'));
+    const detail = doc.pages.find((p) => p.detail?.collection === id);
+    if (detail) return fail('not-allowed', msg('errors.collectionDetail', { title: detail.title }));
     const { collections: _, ...rest } = doc;
     const left = list.filter((c) => c.id !== id);
     return { ok: true, doc: left.length ? { ...rest, collections: left } : rest };

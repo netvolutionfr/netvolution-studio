@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { registry } from '@ns/components/definitions';
-import { loadSite, type Site } from '@ns/core';
+import { createEditorStore, type Entry, loadSite, type Site } from '@ns/core';
 import { describe, expect, it } from 'vitest';
 import { generatePageFiles, readme, siteFiles, withNotFound } from './generate.ts';
 import { exportProject, mediaFiles, readViews, writeFiles } from './write.ts';
@@ -244,5 +244,62 @@ describe('writeFiles / exportProject', () => {
     } finally {
       await rm(dir, { recursive: true });
     }
+  });
+});
+
+describe('detail pages (CO-05)', () => {
+  it('writes one page per ready entry, with its SEO, listed in the sitemap', async () => {
+    const base = await fixture('blank.json');
+    const store = createEditorStore(
+      {
+        ...base,
+        settings: { ...base.settings, siteUrl: 'https://example.com' },
+        collections: [
+          {
+            id: 'posts',
+            name: 'Posts',
+            singular: 'Post',
+            fields: [
+              { id: 'title', label: 'Title', type: 'text' },
+              { id: 'summary', label: 'Summary', type: 'longText' },
+            ],
+          },
+        ],
+      },
+      registry,
+    );
+    const created = store.dispatch('createPage', {
+      title: 'Post',
+      slug: 'blog',
+      tree: { type: 'container' },
+    });
+    const pageId = created.ok ? (created.page as string) : '';
+    store.dispatch('updatePage', { id: pageId, detail: { collection: 'posts' } });
+    const root = store.getState().doc.pages.find((p) => p.id === pageId)?.rootId as string;
+    store.dispatch('insertTree', {
+      parentId: root,
+      index: 0,
+      tree: { type: 'heading', props: { level: 1, text: 'Title' }, bindings: { text: { field: 'title' } } },
+    });
+    const doc = store.getState().doc;
+    const entry: Entry = {
+      id: 'eaaaaaaaaaa',
+      slug: 'hello',
+      status: 'ready',
+      values: { title: 'Hello <world>', summary: 'First post' },
+      createdAt: '2026-01-01T00:00:00Z',
+      updatedAt: '2026-01-01T00:00:00Z',
+      hasPrevious: false,
+    };
+    const files = generatePageFiles(doc, registry, await readViews(doc), { posts: [entry] });
+    expect(files['src/pages/blog.astro']).toBeUndefined();
+    const astro = String(files['src/pages/blog/hello.astro']);
+    expect(astro).toContain('const title = "Hello <world>";');
+    expect(astro).toContain('content={"First post"}');
+    expect(astro).toContain("import Page from '../../page/blog/hello.tsx';");
+    expect(String(files['src/page/blog/hello.tsx'])).toContain('"text":"Hello <world>"');
+    expect(String(siteFiles(doc, { posts: [entry] })['public/sitemap.xml'])).toContain(
+      '<loc>https://example.com/blog/hello/</loc>',
+    );
   });
 });

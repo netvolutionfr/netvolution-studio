@@ -49,9 +49,11 @@
 
 ## Content collections (ADR-0032, in progress)
 
-- Batches CO-A, CO-B and CO-C delivered: collections, entries and their forms, collection lists and bindings. No detail page per entry yet (CO-D); the user guide chapter comes with CO-E.
-- **Collection lists in the export (provisional):** the export writes the ready entries into the pages, one card per entry, as static markup. CO-E replaces this with Astro content collections (`src/content/`), pagination and the copy of the database. No pagination before CO-E: a list shows at most its limit (100).
-- Bound values are formatted in the site language (numbers, dates, the label of a choice); a format chosen per binding (`format`) is not offered. A list's filter compares one field with one value; filtering on the current entry comes with the detail pages (CO-D).
+- Batches CO-A to CO-D delivered: collections, entries and their forms, collection lists and bindings, detail pages and links to entries. The user guide chapter comes with CO-E.
+- **Collection lists and detail pages in the export (provisional):** the export writes the ready entries into the pages, one card per entry, and one `.astro` page per ready entry of a detail page, as static markup. CO-E replaces this with Astro content collections (`src/content/`, `getStaticPaths`), pagination and the copy of the database. No pagination before CO-E: a list shows at most its limit (100).
+- Bound values are formatted in the site language (numbers, dates, the label of a choice); a format chosen per binding (`format`) is not offered. A list's filter compares one field with one value, or with the entry of the detail page it is on.
+- A link to an entry that is not ready (a draft), or of a collection without a published detail page, is written as `#`: the checks before export report it. Menus and the fields of the entries cannot link to an entry yet (buttons, images and rich text can).
+- The site preview (SB-09) shows the collection lists with their placeholders and does not open the pages of the entries; the canvas shows them, the entry of a detail page being chosen in the document bar.
 - The canvas shows the ready entries of the collections saved on the server; a list without entries shows its empty state, or its card with the placeholders.
 - Saving the structure of a collection saves the whole project, as does adding a media from an entry form: the server checks the entries against the saved site. Other unsaved changes of the project are saved with them.
 - Undoing a change of structure after it was saved brings the old definition back in the Studio; a field removed then restored starts empty (its former values are set aside in the database, recoverable by hand).

@@ -1022,6 +1022,12 @@ aside.panel {
   white-space: nowrap;
 }
 
+/* Entry shown by a detail page (CO-06). */
+.entry-picker {
+  max-width: 200px;
+  white-space: nowrap;
+}
+
 /* ---------- Design system (SB-05) ---------- */
 .ds-row {
   display: flex;

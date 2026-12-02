@@ -3,6 +3,7 @@ import { Bold, Italic, Link, Palette, RemoveFormatting, Unlink } from 'lucide-re
 import { type FormEvent, useId, useState } from 'react';
 import { toHref } from '../rich.ts';
 import { Button, IconButton } from '../ui/index.ts';
+import { EntryOptions, fromEntryOption } from './PropFields.tsx';
 import { useEditor } from './store.ts';
 
 /** A formatting action on the selected text; `link` carries the editable-DOM href (see rich.ts). */
@@ -86,7 +87,7 @@ function LinkForm(props: { onSubmit: (link: SiteLink) => void; onCancel: () => v
   const id = useId();
   const pages = useEditor((s) => s.doc.pages);
   const files = Object.values(useEditor((s) => s.doc.assets)).filter((a) => a.kind === 'file');
-  // '' = an address, else a page id or `asset:<id>` (page ids never contain ':').
+  // '' = an address, else a page id, `asset:<id>` or `entry:<collection>:<id>` (page ids never contain ':').
   const [target, setTarget] = useState('');
   const [href, setHref] = useState('https://');
   const [error, setError] = useState(false);
@@ -96,7 +97,9 @@ function LinkForm(props: { onSubmit: (link: SiteLink) => void; onCancel: () => v
       return props.onSubmit(
         target.startsWith('asset:')
           ? { kind: 'asset', assetId: target.slice(6) }
-          : { kind: 'page', pageId: target },
+          : target.startsWith('entry:')
+            ? fromEntryOption(target)
+            : { kind: 'page', pageId: target },
       );
     }
     // An internal path becomes a page link, which follows later slug changes.
@@ -135,6 +138,7 @@ function LinkForm(props: { onSubmit: (link: SiteLink) => void; onCancel: () => v
             ))}
           </optgroup>
         )}
+        <EntryOptions />
       </select>
       {!target && (
         <>

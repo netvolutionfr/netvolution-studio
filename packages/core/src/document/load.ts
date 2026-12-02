@@ -3,7 +3,7 @@ import { fieldAssets, type Registry } from '../registry/registry.ts';
 import { checkCustomCss } from '../style/custom.ts';
 import { backgroundAssets, STYLE_GROUPS, type StyleProperty } from '../style/schema.ts';
 import { EMPTY_TOKENS, tokenRefs } from '../style/tokens.ts';
-import { assetLinkTargets, pageLinkTargets, pagePath } from './links.ts';
+import { assetLinkTargets, entryLinkTargets, pageLinkTargets, pagePath } from './links.ts';
 import { migrate, OLDEST_VERSION } from './migrate.ts';
 import { isPicture, SCHEMA_VERSION, type Site, siteSchema, subtree } from './schema.ts';
 
@@ -290,6 +290,45 @@ function validateSemantics(doc: Site, registry: Registry): Diagnostic[] {
     });
   });
 
+  // Detail pages (CO-05): one per collection, never the home page, SEO fields of the collection.
+  const detailOf = new Set<string>();
+  doc.pages.forEach((page, i) => {
+    const detail = page.detail;
+    if (!detail) return;
+    const path = ['pages', i, 'detail'];
+    const collection = doc.collections?.find((c) => c.id === detail.collection);
+    if (!collection) {
+      add('missing-collection', msg('diagnostics.missingCollection', { id: detail.collection }), path);
+      return;
+    }
+    if (detailOf.has(detail.collection))
+      add('duplicate-id', msg('diagnostics.duplicateDetail', { name: collection.name }), path);
+    detailOf.add(detail.collection);
+    if (page.id === doc.settings.homePageId) add('invalid-slug', msg('diagnostics.detailHome'), path);
+    for (const key of ['title', 'description', 'image'] as const) {
+      const id = detail[key];
+      if (id && !collection.fields.some((f) => f.id === id))
+        add('invalid-field', msg('diagnostics.missingField', { id }), [...path, key]);
+    }
+  });
+  // Links to entries: their collection exists (the entry itself is in the database: checkSite).
+  const checkEntryLinks = (value: unknown, path: Diagnostic['path'], nodeId?: string) => {
+    for (const target of entryLinkTargets(value))
+      if (!collectionIds.has(target.collection))
+        add(
+          'missing-collection',
+          msg('diagnostics.missingCollection', { id: target.collection }),
+          path,
+          nodeId,
+        );
+  };
+  (doc.menus ?? []).forEach((m, i) => {
+    checkEntryLinks(m.items, ['menus', i, 'items']);
+  });
+  (doc.redirects ?? []).forEach((r, i) => {
+    checkEntryLinks(r.to, ['redirects', i, 'to']);
+  });
+
   if (doc.customCss) {
     const css = checkCustomCss(doc.customCss);
     if (!css.ok)
@@ -376,6 +415,7 @@ function validateSemantics(doc: Site, registry: Registry): Diagnostic[] {
         );
       }
     }
+    checkEntryLinks(node.props, [...path, 'props'], key);
     for (const assetId of assetLinkTargets(node.props)) {
       if (!doc.assets[assetId])
         add('missing-asset', msg('diagnostics.linkMissingAsset', { id: assetId }), [...path, 'props'], key);
@@ -490,13 +530,15 @@ function validateSemantics(doc: Site, registry: Registry): Diagnostic[] {
       add('orphan-node', msg('diagnostics.orphan', { id }), ['nodes', id], id);
   }
   // Collection lists (CO-04): an item template and an optional empty state. Bindings need an entry:
-  // the node must be inside a list.
+  // the node must be inside a list or on a detail page.
+  const detailRoots = new Set(doc.pages.flatMap((p) => (p.detail ? [p.rootId] : [])));
   for (const [id, node] of Object.entries(doc.nodes)) {
     if (node.type === 'collection-list' && node.children.length > 2)
       add('child-not-allowed', msg('diagnostics.listChildren'), ['nodes', id, 'children'], id);
     if (!node.bindings) continue;
-    let up = parents.get(id);
-    while (up && doc.nodes[up]?.type !== 'collection-list') up = parents.get(up);
+    // Inside a list, or on a detail page (the page's root carries its entry).
+    let up: string | undefined = id;
+    while (up && doc.nodes[up]?.type !== 'collection-list' && !detailRoots.has(up)) up = parents.get(up);
     if (!up) add('invalid-props', msg('diagnostics.bindingOutside'), ['nodes', id, 'bindings'], id);
   }
   return out;

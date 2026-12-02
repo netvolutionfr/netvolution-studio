@@ -21,6 +21,7 @@ import { AssetsField } from './AssetsField.tsx';
 import { listEntries } from './api.ts';
 import { entryTitle } from './ContentSpace.tsx';
 import { useEditing } from './editing.ts';
+import { useEntries } from './entries.ts';
 import { Field, TextField } from './fields.tsx';
 import { type Inline, RichTextField, type RichValue } from './RichTextField.tsx';
 import { useEditor, useStore } from './store.ts';
@@ -97,15 +98,21 @@ function PropControl({
   );
 }
 
-/** The collection whose entries feed a node: the one of the nearest collection list around it. */
+/**
+ * The collection whose entries feed a node: the one of the nearest collection list around it, else the
+ * collection of the detail page it is on (CO-05).
+ */
 function scopeOf(doc: Site, id: string): Collection | undefined {
+  let root = id;
   for (let node = parentOf(doc, id); node; node = parentOf(doc, node.id)) {
     if (node.type === 'collection-list')
       return typeof node.props.collection === 'string'
         ? collectionById(doc, node.props.collection)
         : undefined;
+    root = node.id;
   }
-  return undefined;
+  const detail = doc.pages.find((p) => p.rootId === root)?.detail;
+  return detail && collectionById(doc, detail.collection);
 }
 
 /**
@@ -300,7 +307,34 @@ function Control({
   }
 }
 
-/** External URL, or a page of the site (follows its slug). */
+/** Option value of an entry link; `entry:` never starts a page id. */
+export const entryOption = (link: { collection: string; entryId: string }) =>
+  `entry:${link.collection}:${link.entryId}`;
+export const fromEntryOption = (v: string): Link => {
+  const [, collection = '', entryId = ''] = v.split(':');
+  return { kind: 'entry', collection, entryId };
+};
+
+/** Option groups of the entries a link can target: those of collections with a detail page (CO-05). */
+export function EntryOptions() {
+  const doc = useEditor((s) => s.doc);
+  const saved = useEditor((s) => s.savedDoc.collections);
+  const entries = useEntries(doc.id, saved);
+  return (doc.collections ?? [])
+    .filter((c) => doc.pages.some((p) => p.detail?.collection === c.id) && entries[c.id]?.length)
+    .map((c) => (
+      <optgroup key={c.id} label={t('link.entry', { name: c.name })}>
+        {(entries[c.id] ?? []).map((e) => (
+          <option key={e.id} value={entryOption({ collection: c.id, entryId: e.id })}>
+            {entryTitle(c, e.values, e.slug)}
+            {e.status === 'draft' ? t('link.draft') : ''}
+          </option>
+        ))}
+      </optgroup>
+    ));
+}
+
+/** External URL, a page of the site (follows its slug), a file or an entry (its detail page). */
 export function LinkField(props: {
   label: string;
   /** null: no link (only when `optional`). */
@@ -320,7 +354,9 @@ export function LinkField(props: {
       ? value.pageId
       : value.kind === 'asset'
         ? `asset:${value.assetId}`
-        : '';
+        : value.kind === 'entry'
+          ? entryOption(value)
+          : '';
   const files = Object.values(assets).filter((a) => a.kind === 'file');
   return (
     <>
@@ -337,7 +373,9 @@ export function LinkField(props: {
                   ? { kind: 'url', href: '#' }
                   : v.startsWith('asset:')
                     ? { kind: 'asset', assetId: v.slice(6) }
-                    : { kind: 'page', pageId: v },
+                    : v.startsWith('entry:')
+                      ? fromEntryOption(v)
+                      : { kind: 'page', pageId: v },
             );
           }}
         >
@@ -360,6 +398,7 @@ export function LinkField(props: {
               ))}
             </optgroup>
           )}
+          <EntryOptions />
         </select>
       </Field>
       {value?.kind === 'url' && (
@@ -637,7 +676,8 @@ function FilterValueField(props: {
   useEffect(() => {
     if (referenced) void listEntries(site.id, referenced).then(setEntries, () => setEntries([]));
   }, [site.id, referenced]);
-  if (!target) return null;
+  // Compared with the entry of the detail page: no value to type.
+  if (!target || node.props.filterOp === 'sameAs' || node.props.filterOp === 'refersTo') return null;
   const choices =
     target.type === 'select'
       ? target.options.map((o) => ({ value: o.value, label: o.label }))

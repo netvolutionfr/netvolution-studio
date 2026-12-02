@@ -1037,10 +1037,13 @@ export function createApi(options: ApiOptions) {
       // Body: { site, build? }. Pre-export checks (SB-11) block on errors; with `build`, a job builds the
       // static site next to the sources (SB-10, PU-01), followed with GET /api/builds/:id.
       if (action === 'POST /export') {
-        await readSite(id);
+        const saved = JSON.parse(await readSite(id)) as Partial<Site>;
         const input = (await jsonBody(req)) as { site?: unknown; build?: unknown };
         const present = new Set(await readdir(join(dir, 'media')).catch(() => []));
-        const { site, checks } = checkSite(input.site, registry, present);
+        // Entries of the saved collections (the database follows them), drafts included for the checks.
+        const store = content(id);
+        const all = Object.fromEntries((saved.collections ?? []).map((c) => [c.id, store.list(c)]));
+        const { site, checks } = checkSite(input.site, registry, present, all);
         if (!site || checks.some((c) => c.severity === 'error')) {
           throw new HttpError(422, msg('server.checks'), checks);
         }
@@ -1049,9 +1052,8 @@ export function createApi(options: ApiOptions) {
         const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
         const outDir = inside(options.exportsDir, `${id}-${stamp}`);
         // Ready entries only: drafts never leave the project (CO-01).
-        const store = content(id);
         const entries = Object.fromEntries(
-          (site.collections ?? []).map((c) => [c.id, store.list(c).filter((e) => e.status === 'ready')]),
+          (site.collections ?? []).map((c) => [c.id, (all[c.id] ?? []).filter((e) => e.status === 'ready')]),
         );
         const files = await exportProject(site, registry, outDir, {
           mediaDirs: [join(dir, 'media')],

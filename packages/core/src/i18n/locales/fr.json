@@ -644,7 +644,9 @@
     "home": "Accueil",
     "thisPage": " (cette page)",
     "file": "Fichier à télécharger",
-    "address": "Adresse"
+    "address": "Adresse",
+    "entry": "Fiche : {{name}}",
+    "draft": " (brouillon)"
   },
   "menuField": {
     "none": "— (créer un menu dans le panneau Menus)"
@@ -987,8 +989,11 @@
     "fieldRange": "Champ « {{id}} » : minimum supérieur au maximum",
     "duplicateOption": "Champ « {{id}} » : la même option deux fois",
     "bindingProp": "La propriété « {{prop}} » d’un élément {{type}} ne peut pas être liée à un champ.",
-    "bindingOutside": "Un élément lié à un champ doit se trouver dans une liste de fiches.",
-    "listChildren": "Une liste de fiches contient un modèle de carte et, au besoin, un état vide : deux éléments au plus."
+    "bindingOutside": "Un élément lié à un champ doit se trouver dans une liste de fiches ou sur une page de fiche.",
+    "listChildren": "Une liste de fiches contient un modèle de carte et, au besoin, un état vide : deux éléments au plus.",
+    "duplicateDetail": "La collection « {{name}} » a déjà une page de fiche.",
+    "detailHome": "La page d’accueil ne peut pas être une page de fiche.",
+    "missingField": "Référence à un champ inexistant : {{id}}"
   },
   "css": {
     "escapedName": "Échappement interdit dans un nom",
@@ -1055,7 +1060,11 @@
     "formNoAction": "{{name}} : adresse d’envoi manquante",
     "formNoField": "{{name}} : aucun champ",
     "formDuplicateName": "{{name}} : plusieurs champs nommés {{names}}",
-    "formNoConsent": "{{name}} : un e-mail est demandé sans case de consentement obligatoire"
+    "formNoConsent": "{{name}} : un e-mail est demandé sans case de consentement obligatoire",
+    "entryLinkMissing": "{{where}} : lien vers une fiche supprimée",
+    "entryLinkNoDetail": "{{where}} : lien vers une fiche de « {{name}} », collection sans page de fiche publiée (le lien ne mène nulle part)",
+    "entryLinkDraft": "{{where}} : lien vers la fiche en brouillon « {{slug}} » (le lien ne mène nulle part tant qu’elle n’est pas prête)",
+    "entrySlugConflict": "L’adresse {{path}} est à la fois une page et la page d’une fiche"
   },
   "errors": {
     "missingNode": "Nœud inexistant : {{id}}",
@@ -1105,7 +1114,8 @@
     "collectionsLimit": "{{max}} collections au plus",
     "missingCollection": "Collection introuvable : {{id}}",
     "collectionUsed": "Utilisée par la collection {{names}} : supprimez d’abord son champ de référence",
-    "collectionInList": "Cette collection est affichée par une liste de fiches : supprimez la liste ou choisissez d’abord une autre collection."
+    "collectionInList": "Cette collection est affichée par une liste de fiches : supprimez la liste ou choisissez d’abord une autre collection.",
+    "collectionDetail": "La page « {{title}} » est la page de fiche de cette collection : faites-en d’abord une page ordinaire."
   },
   "notices": {
     "instancesUpdated_one": "{{count}} instance mise à jour",
@@ -1531,7 +1541,9 @@
         "equals": "Est",
         "contains": "Contient",
         "before": "Avant / inférieur à",
-        "after": "Après / supérieur à"
+        "after": "Après / supérieur à",
+        "sameAs": "Identique à la fiche affichée",
+        "refersTo": "Fait référence à la fiche affichée"
       }
     }
   },
@@ -1795,5 +1807,19 @@
     "createdAt": "Création",
     "yes": "Oui",
     "no": "Non"
+  },
+  "detail": {
+    "title": "Page de fiche",
+    "collection": "Page de fiche de la collection",
+    "none": "Aucune (page ordinaire)",
+    "done": "Page de fiche",
+    "hint": "Une page par fiche prête, à l’adresse ",
+    "seoTitle": "Titre pour les moteurs (champ)",
+    "seoDescription": "Description pour les moteurs (champ)",
+    "seoImage": "Image de partage (champ)",
+    "default": "Par défaut : {{field}}",
+    "noField": "Aucun",
+    "entry": "Fiche affichée",
+    "noEntry": "Aucune fiche prête : textes de remplacement affichés"
   }
 }

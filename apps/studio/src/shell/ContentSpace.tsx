@@ -23,8 +23,8 @@ import {
   saveEntry,
   uploadMedia,
 } from './api.ts';
-import { ENTRIES_CHANGED } from './Canvas.tsx';
 import { CollectionDialog } from './CollectionDialog.tsx';
+import { ENTRIES_CHANGED } from './entries.ts';
 import { getSession, save } from './persistence.ts';
 import { RichTextField } from './RichTextField.tsx';
 import { useEditor, useStore } from './store.ts';

@@ -10,6 +10,7 @@ import {
   desktopFiles,
   type ExportResult,
   exportAstro,
+  listEntries,
   listMediaSizes,
   revealFile,
   saveExport,
@@ -69,9 +70,16 @@ export function ExportDialog(props: { open: boolean; mode: 'site' | 'sources'; o
     setChecks(null);
     setJob((j) => (j?.state === 'building' ? j : null));
     store.commit();
-    listMediaSizes(doc.id)
-      .catch(() => undefined)
-      .then((present) => setChecks(checkSite(store.getState().doc, registry, present).checks));
+    // Entries of the saved collections, drafts included: links to entries and their addresses (CO-05).
+    const collections = store.getState().savedDoc.collections ?? [];
+    Promise.all([
+      listMediaSizes(doc.id).catch(() => undefined),
+      Promise.all(
+        collections.map(async (c) => [c.id, await listEntries(doc.id, c.id).catch(() => [])] as const),
+      ),
+    ]).then(([present, entries]) =>
+      setChecks(checkSite(store.getState().doc, registry, present, Object.fromEntries(entries)).checks),
+    );
   }, [props.open, doc.id, store]);
 
   const run = async () => {

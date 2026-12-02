@@ -3,7 +3,7 @@
 **Document:** `docs/specifications/08-content-collections.md`
 **Version:** 1.0
 **Depends on:** `00-foundations.md` (§3.3 CMS independence, §3.4 content separate from the composition, §3.5 static publishing), `02-site-builder.md` (SB-06 media, SB-10 export, SB-11 checks, SB-12 archive), ADR-0008 (per-project persistence), ADR-0020 (rich text)
-**Decision:** [ADR-0032](../architecture/adr/ADR-0032-content-collections.md) (accepted) · **Batches CO-A, CO-B and CO-C delivered**
+**Decision:** [ADR-0032](../architecture/adr/ADR-0032-content-collections.md) (accepted) · **Batches CO-A to CO-D delivered**
 
 ## 1. Starting point
 
@@ -69,7 +69,7 @@ A new container component, `collection-list`:
 - **Its child is the item template**, designed like any container (a card: image, heading, date, excerpt, "Read more" button), bound to the entry's fields; it is repeated for every entry.
 - **Empty state:** a second child, shown when no entry matches.
 - Layout of the repetition: the list is a Flex or Grid container (presets), so the responsive behavior is the designer's as usual.
-- **Delivered (CO-C):** the list is a grid (3 columns by default); props `collection`, `sortBy` (a field, or the entry's creation or last change), `sortDir`, `limit` (1–100), `filterField`, `filterOp` (`equals`, `contains`, `before`, `after`), `filterValue`. Choosing the collection of an empty list (`setListCollection`) proposes a card: the first picture, the first text field as a heading, the next field as a text, each bound, their labels as placeholders. Removing a collection still shown by a list is refused. Pagination and the filter on the current entry come with CO-E and CO-D.
+- **Delivered (CO-C):** the list is a grid (3 columns by default); props `collection`, `sortBy` (a field, or the entry's creation or last change), `sortDir`, `limit` (1–100), `filterField`, `filterOp` (`equals`, `contains`, `before`, `after`), `filterValue`. Choosing the collection of an empty list (`setListCollection`) proposes a card: the first picture, the first text field as a heading, the next field as a text, each bound, their labels as placeholders. Removing a collection still shown by a list is refused. Pagination comes with CO-E.
 
 ### CO-05 — Detail pages
 
@@ -77,12 +77,14 @@ A new container component, `collection-list`:
 - Its nodes are bound to the fields of the current entry; a collection list inside it can filter on the current entry (other articles by the same author, related products).
 - **SEO of the generated pages:** title, description and image come from fields chosen by the designer (SB-08); the sitemap lists every generated page.
 - A link to an entry (`link` of kind `entry`) is resolved to the URL of its detail page; a link to a deleted or draft entry is reported by the checks.
+- **Delivered (CO-D):** `page.detail { collection, title?, description?, image? }`, set in the page settings (*Detail page*); one detail page per collection, never the home page, and its collection cannot be removed. Each ready entry gives a page at `<page slug>/<entry slug>`; the page itself is not exported alone. Every node of the page can be bound to the current entry (not the shared header and footer). The search title, description and sharing image come from the chosen fields, by default the first text field, the next text field and the first picture; the sitemap lists the entries' pages. A collection list can filter with *Same as the entry shown* (`sameAs`: same value of the field) or *Refers to the entry shown* (`refersTo`: a reference field pointing to it), the entry shown being left out. Links of kind `entry` are offered by the inspector and the rich text for the collections with a detail page; the checks report a link to a deleted entry (error), to a draft or to a collection without a published detail page (warning), and an entry's address taken by a page (error).
 
 ### CO-06 — Preview in the canvas
 
 - The canvas renders the templates with **real entries**, read by the server: the list shows the first entries, the detail page shows the entry chosen in a selector of the document bar.
 - Without entries, the placeholders of the bindings are shown.
 - Fidelity (CLAUDE §6): the canvas and the export render the same entries with the same views; the fidelity bench gets a page with a list and a detail page.
+- **Delivered (CO-D):** on a detail page, a selector of the document bar chooses the ready entry shown (the first by default). The fidelity page comes with CO-E.
 
 ## 5. Entering content
 

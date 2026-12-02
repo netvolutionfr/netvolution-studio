@@ -15,6 +15,8 @@ export const shellMessageSchema = z.discriminatedUnion('type', [
     motion: z.enum(['off', 'on', 'reduce']).optional(),
     /** Ready entries by collection, for the collection lists (CO-06); checked again by the canvas. */
     entries: z.unknown().optional(),
+    /** Entry shown by a detail page (CO-06); the first ready one when absent or unknown. */
+    entry: z.string().max(40).optional(),
   }),
   /** Replays the animations of one element (inspector « Rejouer »). */
   z.strictObject({ type: z.literal('replay'), nodeId: nodeIdSchema, reduce: z.boolean() }),

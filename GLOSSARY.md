@@ -52,6 +52,14 @@ _Avoid_: record, row, element, item (FR: *entrée*, *élément*)
 The two states of an entry: only ready entries go into the exported site.
 _Avoid_: published, online
 
+**Collection list** (FR: *liste de fiches*):
+A component that repeats a card for the ready entries of a collection.
+_Avoid_: loop, repeater, query
+
+**Detail page** (FR: *page de fiche*):
+A page designed once for a collection, from which one page per ready entry is made.
+_Avoid_: template page, single page, dynamic page
+
 ## Roles and modes
 
 **Designer** (FR: *concepteur*):

@@ -1,6 +1,16 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { type Collection, createEditorStore, type Entry, loadSite, type Site, tm } from '@ns/core';
+import {
+  type Collection,
+  checkSite,
+  createEditorStore,
+  type Entry,
+  linkHref,
+  loadSite,
+  renderedPages,
+  type Site,
+  tm,
+} from '@ns/core';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
@@ -15,13 +25,22 @@ const products: Collection = {
     { id: 'name', label: 'Name', type: 'text' },
     { id: 'price', label: 'Price', type: 'number', decimals: 2 },
     { id: 'photo', label: 'Photo', type: 'image' },
+    {
+      id: 'kind',
+      label: 'Kind',
+      type: 'select',
+      options: [
+        { value: 'seat', label: 'Seat' },
+        { value: 'other', label: 'Other' },
+      ],
+    },
   ],
 };
 const entry = (id: string, name: string, price: number | null, updatedAt: string): Entry => ({
   id,
   slug: name.toLowerCase(),
   status: 'ready',
-  values: { name, price, photo: null },
+  values: { name, price, photo: null, kind: name === 'Table' ? 'other' : 'seat' },
   createdAt: updatedAt,
   updatedAt,
   hasPrevious: false,
@@ -49,6 +68,26 @@ function withList() {
 }
 const html = (site: Site, list?: Record<string, Entry[]>) =>
   renderToStaticMarkup(createElement(DocumentView, { site, pageId: site.pages[0]?.id ?? '', entries: list }));
+
+/** The list's site plus a `products` page made the detail page of the products, a heading bound to the name. */
+function withDetail() {
+  const { store, list } = withList();
+  const created = store.dispatch('createPage', {
+    title: 'Product',
+    slug: 'products',
+    tree: { type: 'container' },
+  });
+  const pageId = created.ok ? (created.page as string) : '';
+  expect(store.dispatch('updatePage', { id: pageId, detail: { collection: 'products' } }).ok).toBe(true);
+  const root = store.getState().doc.pages.find((p) => p.id === pageId)?.rootId as string;
+  const bound = store.dispatch('insertTree', {
+    parentId: root,
+    index: 0,
+    tree: { type: 'heading', props: { level: 1, text: 'Name' }, bindings: { text: { field: 'name' } } },
+  });
+  expect(bound.ok ? 'ok' : tm(bound.error.message)).toBe('ok');
+  return { store, list, pageId, root };
+}
 
 describe('collection list (CO-04)', () => {
   it('proposes a card bound to the fields, with their labels as placeholders', () => {
@@ -114,5 +153,76 @@ describe('collection list (CO-04)', () => {
     const heading = doc.nodes[doc.nodes[list]?.children[0] as string]?.children[1] as string;
     expect(store.dispatch('setBinding', { id: heading, prop: 'text', field: null }).ok).toBe(true);
     expect(html(store.getState().doc, entries)).not.toContain('Chair');
+  });
+});
+
+describe('detail pages (CO-05)', () => {
+  it('renders the page with its entry, one page per ready entry with the fields as SEO', () => {
+    const { store, pageId } = withDetail();
+    const site = store.getState().doc;
+    const chair = entries.products[0] as Entry;
+    const entry = { collection: products, id: chair.id, values: chair.values };
+    const page = renderToStaticMarkup(createElement(DocumentView, { site, pageId, entries, entry }));
+    expect(page).toContain('>Chair</h1>');
+    const pages = renderedPages(site, entries).filter((r) => r.entry);
+    expect(pages.map((r) => [r.page.slug, r.page.title, r.page.seo?.title])).toEqual([
+      ['products/chair', 'Chair', 'Chair'],
+      ['products/table', 'Table', 'Table'],
+      ['products/lamp', 'Lamp', 'Lamp'],
+    ]);
+    // The template itself is not a page of the published site.
+    expect(renderedPages(site, entries).some((r) => r.page.id === pageId && !r.entry)).toBe(false);
+  });
+
+  it('one detail page per collection, never the home page; the collection cannot be removed', () => {
+    const { store, pageId } = withDetail();
+    const home = store.getState().doc.settings.homePageId;
+    expect(store.dispatch('updatePage', { id: home, detail: { collection: 'products' } }).ok).toBe(false);
+    const other = store.dispatch('createPage', {
+      title: 'Other',
+      slug: 'other',
+      tree: { type: 'container' },
+    });
+    const otherId = other.ok ? (other.page as string) : '';
+    expect(store.dispatch('updatePage', { id: otherId, detail: { collection: 'products' } }).ok).toBe(false);
+    expect(store.dispatch('updatePage', { id: pageId, detail: null }).ok).toBe(false); // its binding needs it
+  });
+
+  it('links to an entry lead to its page; drafts and deleted entries are reported', () => {
+    const { store } = withDetail();
+    const site = store.getState().doc;
+    const link = { kind: 'entry', collection: 'products', entryId: 'eaaaaaaaaaa' } as const;
+    expect(linkHref(link, site, '', undefined, entries)).toBe('/products/chair/');
+    expect(linkHref({ ...link, entryId: 'ezzzzzzzzzz' }, site, '', undefined, entries)).toBe('#');
+    const root = site.pages[0]?.rootId as string;
+    store.dispatch('insertTree', {
+      parentId: root,
+      index: 0,
+      tree: { type: 'button', props: { label: 'Go', link, variant: 'primary' } },
+    });
+    const codes = (list: Record<string, Entry[]>) =>
+      checkSite(store.getState().doc, registry, undefined, list).checks.map((c) => c.code);
+    expect(codes(entries)).not.toContain('entry-link-missing');
+    const draft = { products: entries.products.map((e, i) => (i ? e : { ...e, status: 'draft' as const })) };
+    expect(codes(draft)).toContain('entry-link-draft');
+    expect(codes({ products: [] })).toContain('entry-link-missing');
+    // An entry whose page would take the address of a page of the site.
+    store.dispatch('createPage', { title: 'Clash', slug: 'products/lamp', tree: { type: 'container' } });
+    expect(codes(entries)).toContain('entry-slug-conflict');
+  });
+
+  it('a list on a detail page filters on the entry shown, without it', () => {
+    const { store, root } = withDetail();
+    const inserted = store.dispatch('insertNode', { parentId: root, index: 1, type: 'collection-list' });
+    const list = inserted.ok ? (inserted.created?.[0] as string) : '';
+    store.dispatch('setListCollection', { id: list, collection: 'products' });
+    store.dispatch('updateNodeProps', { id: list, props: { filterField: 'kind', filterOp: 'sameAs' } });
+    const site = store.getState().doc;
+    const pageId = site.pages.find((p) => p.rootId === root)?.id as string;
+    const lamp = entries.products[2] as Entry;
+    const entry = { collection: products, id: lamp.id, values: lamp.values };
+    const page = renderToStaticMarkup(createElement(DocumentView, { site, pageId, entries, entry }));
+    // Lamp is shown (h1); the list holds the other seat only.
+    expect(page.match(/<h3[^>]*>[^<]+/g)?.map((h) => h.replace(/.*>/, ''))).toEqual(['Chair']);
   });
 });

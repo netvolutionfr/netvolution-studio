@@ -34,7 +34,7 @@ export const image = defineComponent({
     },
   },
   // Asset id → media URL and intrinsic size (prevents layout shift); decorative images get alt="".
-  resolve: (props, { site, mediaBase = MEDIA_PATH, basePath }) => {
+  resolve: (props, { site, mediaBase = MEDIA_PATH, basePath, entries }) => {
     const found = props.assetId ? site.assets[props.assetId] : undefined;
     // Only images and SVGs are accepted (checked by loadSite); SVGs are only ever rendered through <img>.
     const asset = isPicture(found) ? found : undefined;
@@ -45,7 +45,7 @@ export const image = defineComponent({
       height: asset?.height ?? null,
       fit: props.fit,
       loading: props.loading,
-      href: props.link ? linkHref(props.link, site, basePath, mediaBase) : null,
+      href: props.link ? linkHref(props.link, site, basePath, mediaBase, entries) : null,
       caption: props.caption ?? '',
     };
   },
