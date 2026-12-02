@@ -1,5 +1,5 @@
 ---
-title: "11. Publier et livrer"
+title: "12. Publier et livrer"
 ---
 
 Le Studio produit le site sous forme de fichiers, qui vont chez un hébergeur : à la main, ou, dans l’application de bureau, envoyés par le Studio lui-même en SFTP. C’est ce qui rend le site rapide, sûr et indépendant : rien ne tourne côté serveur, aucun lien ne subsiste avec le Studio.

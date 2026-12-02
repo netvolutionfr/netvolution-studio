@@ -26,9 +26,13 @@ Le guide est consultable dans le Studio : bouton **?** de la barre d’outils, o
 9. [Animations](09-animations.md) : entrée au défilement, survol, mouvement réduit.
 10. [L’assistant IA](10-ai-assistant.md) : demander, examiner, accepter.
 
+## Contenu
+
+11. [Collections de contenu](11-content.md) : produits, réalisations, événements : fiches, listes, pages de fiche.
+
 ## Publier
 
-11. [Publier et livrer](11-publish-and-deliver.md) : contrôles, export, mise en ligne, mise à jour, transmission à un développeur.
+12. [Publier et livrer](12-publish-and-deliver.md) : contrôles, export, mise en ligne, mise à jour, transmission à un développeur.
 
 ## Annexes
 

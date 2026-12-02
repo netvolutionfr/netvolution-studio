@@ -6,7 +6,7 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { registry } from '@ns/components/definitions';
-import { loadSite, pagePath, pageRoots, type Site, subtree } from '@ns/core';
+import { type Entry, loadSite, pagePath, pageRoots, type Site, subtree } from '@ns/core';
 import { generatePageFiles } from '@ns/export-astro';
 import { chromium, type Page } from 'playwright';
 import { exportProject, mediaFiles, readViews, writeFiles } from '../../packages/export-astro/src/write.ts';
@@ -193,10 +193,14 @@ async function animationChecks(url: string): Promise<string[]> {
 // 1. Fixtures
 const fixtureFiles = (await readdir(join(repo, 'fixtures'))).filter((f) => f.endsWith('.json')).sort();
 const docs: Site[] = [];
+/** Entries of a fixture (`fixtures/entries/<file>`), for its collection lists and detail pages (CO-09). */
+const contents: Record<string, Record<string, Entry[]>> = {};
 for (const f of fixtureFiles) {
   const r = loadSite(JSON.parse(await readFile(join(repo, 'fixtures', f), 'utf8')), registry);
   if (!r.ok) throw new Error(`${f}: ${JSON.stringify(r.diagnostics)}`);
   docs.push(r.doc);
+  const entries = await readFile(join(repo, 'fixtures/entries', f), 'utf8').catch(() => null);
+  if (entries) contents[r.doc.id] = JSON.parse(entries);
 }
 const first = docs[0];
 if (!first) throw new Error('No fixtures');
@@ -214,8 +218,8 @@ for (const doc of docs) {
   await rm(join(site, 'src'), { recursive: true, force: true });
   await rm(join(site, 'public'), { recursive: true, force: true });
   await writeFiles(site, {
-    ...generatePageFiles(doc, registry, await readViews(doc)),
-    ...(await mediaFiles(doc, registry, [MEDIA])),
+    ...generatePageFiles(doc, registry, await readViews(doc), contents[doc.id]),
+    ...(await mediaFiles(doc, registry, [MEDIA], contents[doc.id])),
   });
   outDirs[doc.id] = join(work, 'out', doc.id);
   await mkdir(outDirs[doc.id] as string, { recursive: true });
@@ -237,7 +241,11 @@ for (const doc of docs) {
   ];
   // Every published page (multipage bench), header and footer included.
   for (const sitePage of doc.pages.filter((p) => p.publish)) {
-    const path = pagePath(sitePage.slug);
+    // A detail page is compared with the entry the canvas shows first; a paginated list on its first page.
+    const shown =
+      sitePage.detail && contents[doc.id]?.[sitePage.detail.collection]?.find((e) => e.status === 'ready');
+    if (sitePage.detail && !shown) continue;
+    const path = `${pagePath(sitePage.slug)}${shown ? `${shown.slug}/` : ''}`;
     const label = sitePage.slug ? `${doc.id} ${path}` : doc.id;
     const scripts = ((await readFile(join(out, path, 'index.html'), 'utf8')).match(/<script/g) ?? []).length;
     // JavaScript only for pages with interactive components (islands), never otherwise.
@@ -270,10 +278,15 @@ for (const doc of docs) {
             addEventListener('message', (e) => {
               if (e.data?.type === 'rendered' || e.data?.type === 'error') resolve(e.data);
             });
-            const { site, pageId } = arg as { site: unknown; pageId: string };
-            postMessage({ type: 'render', doc: site, pageId }, '*');
+            const { site, pageId, entries, entry } = arg as {
+              site: unknown;
+              pageId: string;
+              entries: unknown;
+              entry: unknown;
+            };
+            postMessage({ type: 'render', doc: site, pageId, entries, entry }, '*');
           }),
-        { site: doc, pageId: sitePage.id } as unknown,
+        { site: doc, pageId: sitePage.id, entries: contents[doc.id], entry: shown?.id } as unknown,
       );
       if (reply.type !== 'rendered') throw new Error(`Canvas a refusé ${doc.id}: ${JSON.stringify(reply)}`);
       await imagesLoaded(page);

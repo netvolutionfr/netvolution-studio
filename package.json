@@ -24,6 +24,8 @@
     "demo": "node tests/e2e/demo.ts",
     "demo:site": "node tests/e2e/demo-site.ts",
     "demo:creative": "node tests/e2e/demo-creative.ts",
+    "demo:catalog": "node tests/e2e/demo-catalog.ts",
+    "measure:content": "node tests/content/measure.ts",
     "fonts:catalog": "node fonts/build-catalog.ts",
     "guide:screenshots": "node tests/e2e/guide-screens.ts",
     "templates:build": "node templates/build.ts && biome format --write templates",

@@ -1,5 +1,5 @@
 ---
-title: "11. Publish and deliver"
+title: "12. Publish and deliver"
 ---
 
 The Studio produces the site as files, which go to a host: by hand, or, in the desktop application, sent by the Studio itself over SFTP. That is what makes the site fast, secure and independent: nothing runs on the server, no link to the Studio remains.

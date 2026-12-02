@@ -30,6 +30,7 @@ It is not meant for online shops, blogs with many authors or web applications.
 - **Fast and secure sites.** Pre-rendered pages, no database, no back office online, JavaScript only where a component needs it. There is nothing to patch on the published site.
 - **Yours, everywhere.** Projects stay on your computer. The site goes to any host: shared hosting over FTP, Netlify, Cloudflare Pages, your own server. No subscription, no lock-in.
 - **A complete showcase site.** Pages and menus, shared header and footer, media library, SEO and redirects, reusable sections and components, site templates, accessible animations, rich text, gallery, marquee, carousel, contact form, controlled custom CSS.
+- **Content collections.** Products, projects, events: entries typed in forms, shown by lists (sorted, filtered, paginated) and by a page per entry, all designed once; still a static site, the entries read at build time ([ADR-0032](docs/architecture/adr/ADR-0032-content-collections.md)).
 - **AI assistance under control** (optional, web version for now): the assistant proposes changes, which you preview and approve before anything is applied.
 - **English and French** interface; the content the Studio writes into a site follows the site's language.
 
@@ -135,7 +136,7 @@ server {
 
 ## Putting an exported site online
 
-The Studio does not publish the site itself: it exports files, which you upload to any host. Nothing runs on the server and no link to the Studio remains. The details, for designers, are in the guide's [publishing chapter](docs/guide/11-publish-and-deliver.md).
+The Studio does not publish the site itself: it exports files, which you upload to any host. Nothing runs on the server and no link to the Studio remains. The details, for designers, are in the guide's [publishing chapter](docs/guide/12-publish-and-deliver.md).
 
 1. **Download**: in the Studio, **⋯** menu > **Download the site (ZIP)…**, then **Prepare the ZIP** and **Download the ZIP**. Fix the blocking errors of the checks before export first. (**Export for a developer (Astro sources)…** gives the source code instead.)
 2. **Extract** the ZIP. It contains the site ready to serve: HTML, CSS, images, `sitemap.xml`, `robots.txt`, `404.html`, and the redirects (`.htaccess`, `_redirects`).
@@ -186,6 +187,8 @@ npm run test:e2e           # end-to-end checks of the shell
 npm run demo               # milestone 1 demonstration (page edited, exported)
 npm run demo:site          # milestone 2 demonstration (five-page showcase site)
 npm run demo:creative      # milestone 3 demonstration (simulated AI)
+npm run demo:catalog       # content collections demonstration (catalog, pagination, detail pages)
+npm run measure:content    # build time of a site of 500 entries with pictures
 npm run templates:check    # creates, exports, builds and checks each site template
 npm run guide:screenshots  # replays the guide's tutorial and regenerates its screenshots
 npm run fonts:catalog      # regenerates the catalog of free fonts (ADR-0018)

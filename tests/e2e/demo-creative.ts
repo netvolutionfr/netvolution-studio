@@ -177,19 +177,21 @@ try {
   await page.keyboard.press('ControlOrMeta+s');
   await page.locator('.toolbar .status', { hasText: /^Enregistré$/ }).waitFor({ timeout: 5000 });
   await page.getByRole('button', { name: 'Plus d’actions' }).click();
-  await page.getByRole('menuitem', { name: 'Exporter le site (Astro)…' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Exporter le site' });
+  await page.getByRole('menuitem', { name: 'Télécharger le site (ZIP)…' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Télécharger le site' });
   await dialog.getByText('Contrôles avant export').waitFor({ timeout: 5000 });
   if (await dialog.getByText(/erreur\(s\) bloquante/).count())
     fail(`erreurs bloquantes : ${(await dialog.locator('.checks li').allTextContents()).join(' | ')}`);
-  await dialog.getByLabel(/Construire aussi le site statique/).check();
-  await dialog.getByRole('button', { name: 'Exporter', exact: true }).click();
-  const result = dialog.locator('.export-result');
-  await result
+  await dialog.getByRole('button', { name: 'Préparer le ZIP' }).click();
+  // The static build runs in the background (PU-01); the ZIP link appears when it is done.
+  const zipLink = dialog.getByRole('link', { name: 'Télécharger le ZIP' });
+  await zipLink
     .waitFor({ timeout: 10 * 60_000 })
     .catch(async () => fail(`export : ${await dialog.textContent()}`));
-  const [sourcesDir, staticDir] = (await result.locator('code').allTextContents()).map((t) => t.trim());
-  if (!sourcesDir || !staticDir) fail('export incomplet');
+  const zipName = /\/api\/exports\/(.+)\.zip$/.exec((await zipLink.getAttribute('href')) ?? '')?.[1];
+  if (!zipName) fail('ZIP du site absent');
+  const staticDir = join(work, 'exports', zipName as string);
+  const sourcesDir = staticDir.replace(/-static$/, '');
   results.push(`- Sources Astro : \`${sourcesDir}\` ; site statique : \`${staticDir}\`.`);
 
   step('12. Studio arrêté ; site statique vérifié (animations, responsive, accessibilité, poids, secrets)');

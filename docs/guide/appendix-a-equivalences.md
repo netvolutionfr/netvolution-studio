@@ -27,6 +27,7 @@ This table helps you find a habit again. The Tatsu and Elementor columns give th
 | WordPress media library | WordPress media library | The project's **Media library** |
 | WordPress pages | WordPress pages | **Pages** panel; the address is called the **slug** |
 | WordPress menus | WordPress menus | **Menus** panel, shown by the **Navigation** component |
+| Custom post types and fields | Custom post types, Loop Grid, single template | [**Collections**](11-content.md) in the **Content** space, **Collection list**, **Detail page** |
 | Yoast, Rank Math | Yoast, Rank Math | Inspector, when nothing is selected: **Search and sharing** |
 | Typography: Letter Spacing, Text Transform | Typography: Letter Spacing, Transform | Inspector, **Style** section: **Letter spacing**, **Case**, **Style** (italic) |
 | "Sticky" column | Sticky, Motion Effects > Sticky | Inspector, **Position and effects**: **Sticky** position |
