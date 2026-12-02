@@ -1059,6 +1059,15 @@ export function createApi(options: ApiOptions) {
           mediaDirs: [join(dir, 'media')],
           entries,
         });
+        // The ready entries as a database too, outside public/: never part of the static site (CO-09).
+        const collections = (saved.collections ?? []).filter((c) =>
+          site.collections?.some((s) => s.id === c.id),
+        );
+        if (collections.length) {
+          await mkdir(join(outDir, 'data'), { recursive: true });
+          store.exportReady(collections, join(outDir, 'data', 'content.sqlite'));
+          files.push('data/content.sqlite');
+        }
         let job: ReturnType<typeof builds.start> = null;
         if (input.build === true) {
           job = builds.start(id, outDir, inside(options.exportsDir, `${id}-${stamp}-static`));

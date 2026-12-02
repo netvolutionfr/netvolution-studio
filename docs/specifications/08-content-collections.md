@@ -3,7 +3,7 @@
 **Document:** `docs/specifications/08-content-collections.md`
 **Version:** 1.0
 **Depends on:** `00-foundations.md` (§3.3 CMS independence, §3.4 content separate from the composition, §3.5 static publishing), `02-site-builder.md` (SB-06 media, SB-10 export, SB-11 checks, SB-12 archive), ADR-0008 (per-project persistence), ADR-0020 (rich text)
-**Decision:** [ADR-0032](../architecture/adr/ADR-0032-content-collections.md) (accepted) · **Batches CO-A to CO-D delivered**
+**Decision:** [ADR-0032](../architecture/adr/ADR-0032-content-collections.md) (accepted) · **Batches CO-A to CO-D and CO-E1 delivered**
 
 ## 1. Starting point
 
@@ -69,7 +69,7 @@ A new container component, `collection-list`:
 - **Its child is the item template**, designed like any container (a card: image, heading, date, excerpt, "Read more" button), bound to the entry's fields; it is repeated for every entry.
 - **Empty state:** a second child, shown when no entry matches.
 - Layout of the repetition: the list is a Flex or Grid container (presets), so the responsive behavior is the designer's as usual.
-- **Delivered (CO-C):** the list is a grid (3 columns by default); props `collection`, `sortBy` (a field, or the entry's creation or last change), `sortDir`, `limit` (1–100), `filterField`, `filterOp` (`equals`, `contains`, `before`, `after`), `filterValue`. Choosing the collection of an empty list (`setListCollection`) proposes a card: the first picture, the first text field as a heading, the next field as a text, each bound, their labels as placeholders. Removing a collection still shown by a list is refused. Pagination comes with CO-E.
+- **Delivered (CO-C):** the list is a grid (3 columns by default); props `collection`, `sortBy` (a field, or the entry's creation or last change), `sortDir`, `limit` (1–100), `filterField`, `filterOp` (`equals`, `contains`, `before`, `after`), `filterValue`. Choosing the collection of an empty list (`setListCollection`) proposes a card: the first picture, the first text field as a heading, the next field as a text, each bound, their labels as placeholders. Removing a collection still shown by a list is refused. **Delivered (CO-E1):** `paginate` (one paginated list per ordinary page), numbered pages at `…/page/2/`, the list's limit being the page size; the navigation (`.ns-pagination`, previous, numbers, next, `aria-current`) is rendered by the list's view, in the canvas (first page) as in the export.
 
 ### CO-05 — Detail pages
 
@@ -110,10 +110,13 @@ The editorial assistant (CS-08) can propose an entry or rewrite a field, through
 - Media referenced by entries are exported like the others (SB-10), with their variants.
 - The README of the export explains where the data is and how to add an entry by hand.
 - **A copy of the database** goes with the sources, `data/content.sqlite` (§10, D8): the ready entries only (no draft, no previous version), for reuse in other tools. It is outside `public/`, so never part of the static build, the ZIP or a publishing.
+- **Delivered (CO-E1):** the content runtime (`packages/core/src/document/content-runtime.ts`: formatting, filter, sort, pages, links, and the conversion of a bound value into the props of a view) is used by the canvas and copied verbatim to `src/lib/content.ts`; a test checks that, for every bindable property of every component, it gives the props the component itself would. `src/lib/site.ts` holds the fields, page addresses, media and detail pages, and loads the entries with `getCollection`; `src/lib/content-media.ts` the variants of the entries' pictures. Detail pages are `src/pages/<slug>/[slug].astro`, paginated pages `src/pages/<slug>/[...page].astro`, both with `getStaticPaths` (the pages of a list are counted with the runtime rather than `paginate()`, for the `…/page/2/` addresses). The fields of the collections are exported even when no page shows them. Technical text properties (video address and title, form address, field name) cannot be bound.
 
 ### CO-10 — Checks (SB-11)
 
 Errors: required field empty in a ready entry, reference to a missing entry, slug conflicting with a page, binding to a removed field or of an incompatible type. Warnings: picture without alternative text, collection without detail page whose entries are linked, list whose filter matches nothing.
+
+**Delivered (CO-E1):** all of them; a required field left empty can only come from a later change of the structure, and is refused by the content collection's schema at build time.
 
 ## 7. Security and performance
 

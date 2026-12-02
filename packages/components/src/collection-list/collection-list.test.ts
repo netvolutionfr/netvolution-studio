@@ -226,3 +226,45 @@ describe('detail pages (CO-05)', () => {
     expect(page.match(/<h3[^>]*>[^<]+/g)?.map((h) => h.replace(/.*>/, ''))).toEqual(['Chair']);
   });
 });
+
+describe('pagination and checks (CO-04, CO-10)', () => {
+  it('paginates one list per ordinary page; the canvas shows its first page and the navigation', () => {
+    const { store, list } = withList();
+    expect(store.dispatch('updateNodeProps', { id: list, props: { limit: 2, paginate: true } }).ok).toBe(
+      true,
+    );
+    const page = html(store.getState().doc, entries);
+    expect(page.match(/<h3[^>]*>[^<]+/g)?.length).toBe(2);
+    expect(page).toContain('<nav class="ns-pagination" aria-label="Pages">');
+    expect(page).toContain('<a href="/page/2/">2</a>');
+    expect(page).toContain('aria-current="page">1</a>');
+    // A second paginated list on the same page is refused, as is one on a detail page.
+    const root = store.getState().doc.pages[0]?.rootId as string;
+    const second = store.dispatch('insertTree', {
+      parentId: root,
+      index: 0,
+      tree: { type: 'collection-list', props: { paginate: true } },
+    });
+    expect(second.ok).toBe(false);
+    const { store: detail, root: detailRoot } = withDetail();
+    const onDetail = detail.dispatch('insertTree', {
+      parentId: detailRoot,
+      index: 0,
+      tree: { type: 'collection-list', props: { paginate: true } },
+    });
+    expect(onDetail.ok).toBe(false);
+  });
+
+  it('reports bindings to a missing field and filters matching nothing', () => {
+    const { store, list } = withList();
+    const codes = () =>
+      checkSite(store.getState().doc, registry, undefined, entries).checks.map((c) => c.code);
+    expect(codes()).not.toContain('binding-field');
+    const doc = store.getState().doc;
+    const heading = doc.nodes[doc.nodes[list]?.children[0] as string]?.children[1] as string;
+    store.dispatch('setBinding', { id: heading, prop: 'text', field: 'gone' });
+    expect(codes()).toContain('binding-field');
+    store.dispatch('updateNodeProps', { id: list, props: { filterField: 'name', filterValue: 'nothing' } });
+    expect(codes()).toContain('list-filter-empty');
+  });
+});

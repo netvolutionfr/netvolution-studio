@@ -275,6 +275,25 @@ export function openContent(path: string) {
       write(c, id, input, { _created: createdAt, _updated: updatedAt, _previous: null });
     },
 
+    /**
+     * A copy of the database for the export (CO-09, `data/content.sqlite`): the ready entries only,
+     * without their previous versions. `path` must not exist.
+     */
+    exportReady(collections: Collection[], path: string) {
+      db.prepare('VACUUM INTO ?').run(path);
+      // Drafts may be referred to by ready entries: their references are kept as they are.
+      const copy = new DatabaseSync(path, { enableForeignKeyConstraints: false });
+      try {
+        for (const c of collections)
+          copy.exec(
+            `DELETE FROM ${table(c.id)} WHERE _status <> 'ready'; UPDATE ${table(c.id)} SET _previous = NULL;`,
+          );
+        copy.exec('PRAGMA journal_mode = DELETE; VACUUM;');
+      } finally {
+        copy.close();
+      }
+    },
+
     close: () => db.close(),
   };
 }

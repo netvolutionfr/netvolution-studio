@@ -292,12 +292,27 @@ describe('detail pages (CO-05)', () => {
       hasPrevious: false,
     };
     const files = generatePageFiles(doc, registry, await readViews(doc), { posts: [entry] });
+    // One route for every entry, read from the content collection at build time (CO-09).
     expect(files['src/pages/blog.astro']).toBeUndefined();
-    const astro = String(files['src/pages/blog/hello.astro']);
-    expect(astro).toContain('const title = "Hello <world>";');
-    expect(astro).toContain('content={"First post"}');
-    expect(astro).toContain("import Page from '../../page/blog/hello.tsx';");
-    expect(String(files['src/page/blog/hello.tsx'])).toContain('"text":"Hello <world>"');
+    const route = String(files['src/pages/blog/[slug].astro']);
+    expect(route).toContain("import Page from '../../page/blog.tsx';");
+    expect(route).toContain('export async function getStaticPaths()');
+    expect(route).toContain('const url = "https://example.com/blog/" + entry.slug + \'/\';');
+    expect(String(files['src/page/blog.tsx'])).toContain('bindView(');
+    expect(JSON.parse(String(files['src/content/posts.json']))).toEqual([
+      {
+        id: entry.id,
+        slug: 'hello',
+        createdAt: entry.createdAt,
+        updatedAt: entry.updatedAt,
+        fields: entry.values,
+      },
+    ]);
+    expect(String(files['src/content.config.ts'])).toContain('"title": z.string().nullable(),');
+    // The runtime is the Studio's own, verbatim.
+    expect(files['src/lib/content.ts']).toBe(
+      await readFile(join(import.meta.dirname, '../../core/src/document/content-runtime.ts'), 'utf8'),
+    );
     expect(String(siteFiles(doc, { posts: [entry] })['public/sitemap.xml'])).toContain(
       '<loc>https://example.com/blog/hello/</loc>',
     );

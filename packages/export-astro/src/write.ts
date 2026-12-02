@@ -16,6 +16,7 @@ import { type Files, generatePageFiles, readme, siteFiles, withNotFound } from '
 
 const templateDir = join(import.meta.dirname, '../template');
 const componentsDir = join(import.meta.dirname, '../../components/src');
+const coreDir = join(import.meta.dirname, '../../core/src');
 const SKIP = new Set(['node_modules', 'dist', '.astro']);
 
 export async function templateFiles(): Promise<Files> {
@@ -64,6 +65,12 @@ export async function readViews(
       await readFile(join(componentsDir, 'animations', 'island.ts'), 'utf8'),
     );
   }
+  // The content runtime (CO-09), copied verbatim to src/lib/content.ts: the same code as the canvas.
+  if (doc.collections?.length)
+    sources.set(
+      'content-runtime/view.tsx',
+      await readFile(join(coreDir, 'document/content-runtime.ts'), 'utf8'),
+    );
   return (type, file = 'view.tsx') => sources.get(`${type}/${file}`) ?? '';
 }
 

@@ -993,7 +993,9 @@
     "listChildren": "Une liste de fiches contient un modèle de carte et, au besoin, un état vide : deux éléments au plus.",
     "duplicateDetail": "La collection « {{name}} » a déjà une page de fiche.",
     "detailHome": "La page d’accueil ne peut pas être une page de fiche.",
-    "missingField": "Référence à un champ inexistant : {{id}}"
+    "missingField": "Référence à un champ inexistant : {{id}}",
+    "paginatedList": "Une liste de fiches paginée doit se trouver sur une page du site, pas sur une page de fiche, un header, un footer ou un composant.",
+    "paginatedLists": "Une page contient au plus une liste de fiches paginée."
   },
   "css": {
     "escapedName": "Échappement interdit dans un nom",
@@ -1064,7 +1066,11 @@
     "entryLinkMissing": "{{where}} : lien vers une fiche supprimée",
     "entryLinkNoDetail": "{{where}} : lien vers une fiche de « {{name}} », collection sans page de fiche publiée (le lien ne mène nulle part)",
     "entryLinkDraft": "{{where}} : lien vers la fiche en brouillon « {{slug}} » (le lien ne mène nulle part tant qu’elle n’est pas prête)",
-    "entrySlugConflict": "L’adresse {{path}} est à la fois une page et la page d’une fiche"
+    "entrySlugConflict": "L’adresse {{path}} est à la fois une page et la page d’une fiche",
+    "bindingField": "{{name}} : lié au champ « {{field}} », supprimé ou d’un autre type (le texte de remplacement est affiché)",
+    "entryReference": "{{name}}, fiche « {{slug}} » : le champ « {{field}} » fait référence à une fiche supprimée",
+    "entryImageAlt": "{{name}} : {{count}} image(s) de fiches prêtes sans texte alternatif dans la médiathèque",
+    "listFilterEmpty": "{{name}} : le filtre de la liste ne trouve aucune fiche prête"
   },
   "errors": {
     "missingNode": "Nœud inexistant : {{id}}",
@@ -1533,7 +1539,8 @@
         "limit": "Nombre de fiches",
         "filterField": "Filtrer sur",
         "filterOp": "Condition",
-        "filterValue": "Valeur"
+        "filterValue": "Valeur",
+        "paginate": "Paginer"
       },
       "options": {
         "asc": "Croissant",
@@ -1687,6 +1694,11 @@
       "consentField": "consentement",
       "notice": "Les informations saisies servent uniquement à vous répondre.",
       "choose": "Choisir…"
+    },
+    "pagination": {
+      "nav": "Pages",
+      "previous": "Précédente",
+      "next": "Suivante"
     }
   },
   "stringList": {

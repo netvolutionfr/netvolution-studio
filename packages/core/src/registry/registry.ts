@@ -1,6 +1,7 @@
 import type { z } from 'zod';
-import { bindProps, type EntryScope } from '../document/bindings.ts';
+import { contentData, type EntryScope, nodeBindings } from '../document/bindings.ts';
 import type { Entry } from '../document/collections.ts';
+import { bindView } from '../document/content-runtime.ts';
 import type { DocNode, Site } from '../document/schema.ts';
 import type { ResponsiveStyle, StyleGroup } from '../style/schema.ts';
 
@@ -12,6 +13,8 @@ export type PropField =
       kind: 'text' | 'textarea' | 'boolean';
       prop: string;
       label: string;
+      /** false: never fed by a field of an entry (addresses, technical names). */
+      bindable?: false;
       /** Help shown under the control. */
       hint?: string;
       /** While the value is the identifier derived from this other prop, it follows its changes. */
@@ -122,8 +125,11 @@ export function viewProps(
   scope?: EntryScope,
 ): Record<string, unknown> {
   const def = registry.get(node.type);
-  const props = scope && def ? bindProps(ctx.site, node, def.fields, scope) : node.props;
-  return def?.resolve ? def.resolve(props, ctx, node) : props;
+  const props = def?.resolve ? def.resolve(node.props, ctx, node) : node.props;
+  // Bound properties go through the content runtime, as in the exported site (CO-09).
+  return scope && def
+    ? bindView(props, nodeBindings(def, node, scope.collection), scope.collection, scope, contentData(ctx))
+    : props;
 }
 
 /** Media ids placed by a node's fields (single media and media lists), with the kinds each accepts. */
