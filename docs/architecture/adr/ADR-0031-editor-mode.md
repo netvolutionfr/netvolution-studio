@@ -11,8 +11,8 @@ batches and the AI assistant.
 
 ## Decision
 
-1. **A mode of the project, not a user role.** `creator` or `editor`, saved with the project. The
-   creator delivers the project in Editor mode; returning to Creator mode asks for a confirmation that
+1. **A mode of the project, not a user role.** `designer` or `editor`, saved with the project. The
+   designer delivers the project in Editor mode; returning to Design mode asks for a confirmation that
    names the risk, and is recorded with its date. No password.
 2. **Permissions in the model.** Nodes carry `editable?: { content?: true; repeat?: { min, max } }`
    and constraints per content property; the project carries the rights `pages.create`,
@@ -30,18 +30,18 @@ batches and the AI assistant.
 
 ## Rejected alternatives
 
-- **Password to return to Creator mode:** a home-made authentication (CLAUDE §8), and a false sense
+- **Password to return to Design mode:** a home-made authentication (CLAUDE §8), and a false sense
   of security on a machine whose user can edit the project files.
 - **Checks in the interface only:** the AI assistant, the batches and the keyboard shortcuts would
   bypass them.
 - **A separate editing application:** a second interface to maintain, out of scope (standalone client
   administration, CLAUDE §2).
-- **Everything editable by default, locks by the creator:** a forgotten lock breaks the design;
+- **Everything editable by default, locks by the designer:** a forgotten lock breaks the design;
   "Unlock all content" gives the same speed with a secure default.
 
 ## Consequences
 
-- A guardrail against mistakes, not a security boundary: someone determined can return to Creator
+- A guardrail against mistakes, not a security boundary: someone determined can return to Designer
   mode or edit the project files. Real roles need identities and a proven authentication (later).
 - Every component definition gains its list of content props; a new component without it is
   read-only in Editor mode.

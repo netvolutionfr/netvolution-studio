@@ -975,7 +975,12 @@
     "cycle": "Cycle detected: {{id}} → {{child}}",
     "multipleParents": "{{id}} has several parents",
     "missingRoot": "Root does not exist: {{id}}",
-    "orphan": "Node not attached to a page, layout or component: {{id}}"
+    "orphan": "Node not attached to a page, layout or component: {{id}}",
+    "duplicateCollection": "Collection “{{id}}” defined twice",
+    "duplicateField": "Field “{{id}}” defined twice in the collection “{{collection}}”",
+    "missingCollection": "Reference to a missing collection: {{id}}",
+    "fieldRange": "Field “{{id}}”: minimum above the maximum",
+    "duplicateOption": "Field “{{id}}”: the same option twice"
   },
   "css": {
     "escapedName": "Escape not allowed in a name",
@@ -1216,7 +1221,17 @@
     "internal": "Internal error",
     "json": "Invalid JSON",
     "lanAddress": "No local network address: connect this computer to a Wi-Fi or Ethernet network",
-    "lanShare": "This project is not shared on the local network"
+    "lanShare": "This project is not shared on the local network",
+    "collection": "Unknown collection",
+    "entry": "Entry not found",
+    "entryInvalid": "Invalid entry",
+    "slugTaken": "This address is already used by another entry",
+    "entryUsed_one": "Used by {{count}} other entry: remove the reference first",
+    "entryUsed_other": "Used by {{count}} other entries: remove the references first",
+    "entriesLimit": "{{max}} entries at most per collection",
+    "fieldType": "The type of the field “{{field}}” ({{collection}}) cannot be changed: add a new field instead",
+    "referenceMissing": "Field “{{field}}”: the referenced entry does not exist",
+    "noPrevious": "No previous version to restore"
   },
   "components": {
     "accordionItem": {
@@ -1640,5 +1655,22 @@
     "value": "Value {{n}}",
     "remove": "Delete hidden field {{n}}",
     "add": "Add a hidden field"
+  },
+  "entries": {
+    "type": "Value of the wrong type",
+    "oneLine": "One line only",
+    "maxLength": "{{max}} characters at most",
+    "min": "{{min}} at least",
+    "max": "{{max}} at most",
+    "decimals": "{{decimals}} decimals at most",
+    "date": "Invalid date",
+    "asset": "Media missing from the library",
+    "image": "An image is expected",
+    "link": "Invalid link",
+    "option": "Value not among the options",
+    "reference": "Invalid entry reference",
+    "required": "Required to publish",
+    "status": "Status expected: draft or ready",
+    "unknownField": "Unknown field"
   }
 }
