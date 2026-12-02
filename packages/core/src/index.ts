@@ -1,6 +1,7 @@
 export * from './ai/assistant.ts';
 export * from './ai/contract.ts';
 export * from './document/animations.ts';
+export * from './document/bindings.ts';
 export * from './document/check.ts';
 export * from './document/collections.ts';
 export * from './document/links.ts';

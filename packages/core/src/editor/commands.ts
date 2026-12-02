@@ -3,8 +3,10 @@ import { type Animation, animationSchema } from '../document/animations.ts';
 import {
   COLLECTIONS_MAX,
   type Collection,
+  collectionById,
   collectionIdSchema,
   collectionSchema,
+  fieldIdSchema,
 } from '../document/collections.ts';
 import { assetLinkTargets, pageLinkTargets } from '../document/links.ts';
 import {
@@ -132,6 +134,7 @@ export type NodeTemplate = {
   /** Kept by copies of linked instances (ADR-0011); checked by `loadSite` (definition, cycles). */
   instance?: Instance | undefined;
   classes?: string[] | undefined;
+  bindings?: DocNode['bindings'] | undefined;
 };
 export const nodeTemplateSchema: z.ZodType<NodeTemplate> = z.lazy(() =>
   z.strictObject({
@@ -142,6 +145,7 @@ export const nodeTemplateSchema: z.ZodType<NodeTemplate> = z.lazy(() =>
     children: z.array(nodeTemplateSchema).max(200).optional(),
     instance: instanceSchema.optional(),
     classes: z.array(customClassSchema).max(8).optional(),
+    bindings: z.record(z.string().max(64), z.strictObject({ field: fieldIdSchema })).optional(),
   }),
 );
 
@@ -156,6 +160,7 @@ export function toTemplate(doc: Site, id: string): NodeTemplate | null {
     style: structuredClone(node.style),
     ...(node.instance ? { instance: structuredClone(node.instance) } : {}),
     ...(node.classes ? { classes: [...node.classes] } : {}),
+    ...(node.bindings ? { bindings: structuredClone(node.bindings) } : {}),
     children: node.children.map((c) => toTemplate(doc, c)).filter((t): t is NodeTemplate => t !== null),
   };
 }
@@ -180,6 +185,7 @@ export function buildTree(
       children: [],
       ...(t.instance ? { instance: structuredClone(t.instance) } : {}),
       ...(t.classes?.length ? { classes: [...t.classes] } : {}),
+      ...(t.bindings && Object.keys(t.bindings).length ? { bindings: structuredClone(t.bindings) } : {}),
     };
     next = withNodes(next, { [id]: node });
     const children = (t.children ?? []).map(build);
@@ -719,9 +725,72 @@ export const removeCollection: Command<{ id: string }> = {
         'not-allowed',
         msg('errors.collectionUsed', { names: users.map((c) => c.name).join(', ') }),
       );
+    if (Object.values(doc.nodes).some((n) => n.type === 'collection-list' && n.props.collection === id))
+      return fail('not-allowed', msg('errors.collectionInList'));
     const { collections: _, ...rest } = doc;
     const left = list.filter((c) => c.id !== id);
     return { ok: true, doc: left.length ? { ...rest, collections: left } : rest };
+  },
+};
+
+/** Binds a content property to a field of the current entry (CO-03), or unbinds it (`field: null`). */
+export const setBinding: Command<{ id: string; prop: string; field: string | null }> = {
+  name: 'setBinding',
+  params: z.strictObject({ id: nodeIdSchema, prop: z.string().max(64), field: fieldIdSchema.nullable() }),
+  apply(doc, { id, prop, field }) {
+    const node = doc.nodes[id];
+    if (!node) return fail('not-found', msg('errors.missingNode', { id }));
+    const { [prop]: _, ...others } = node.bindings ?? {};
+    const bindings = field ? { ...others, [prop]: { field } } : others;
+    const { bindings: __, ...rest } = node;
+    return {
+      ok: true,
+      doc: withNodes(doc, { [id]: Object.keys(bindings).length ? { ...rest, bindings } : rest }),
+    };
+  },
+};
+
+/**
+ * The item template proposed for a collection (CO-04): a card with the first picture, the first text
+ * field as its heading and the next field that reads as text, each bound; the labels are placeholders.
+ */
+export function listCard(collection: Collection): NodeTemplate {
+  const image = collection.fields.find((f) => f.type === 'image');
+  const title = collection.fields.find((f) => f.type === 'text');
+  const body = collection.fields.find(
+    (f) =>
+      f !== title &&
+      ['longText', 'richText', 'number', 'date', 'dateTime', 'select', 'text'].includes(f.type),
+  );
+  const children: NodeTemplate[] = [];
+  if (image) children.push({ type: 'image', bindings: { assetId: { field: image.id } } });
+  if (title)
+    children.push({
+      type: 'heading',
+      props: { level: 3, text: title.label },
+      bindings: { text: { field: title.id } },
+    });
+  if (body)
+    children.push({
+      type: 'text',
+      props: { content: [[{ text: body.label }]] },
+      bindings: { content: { field: body.id } },
+    });
+  return { type: 'stack', style: { base: { gap: { value: 12, unit: 'px' } } }, children };
+}
+
+/** Chooses the collection of a list; an empty list gets the proposed card as its item template. */
+export const setListCollection: Command<{ id: string; collection: string | null }> = {
+  name: 'setListCollection',
+  params: z.strictObject({ id: nodeIdSchema, collection: collectionIdSchema.nullable() }),
+  apply(doc, { id, collection }, ctx) {
+    const node = doc.nodes[id];
+    if (node?.type !== 'collection-list') return fail('not-found', msg('errors.missingNode', { id }));
+    const source = collection ? collectionById(doc, collection) : undefined;
+    if (collection && !source) return fail('not-found', msg('errors.missingCollection', { id: collection }));
+    const next = withNodes(doc, { [id]: { ...node, props: { ...node.props, collection } } });
+    if (!source || node.children.length) return { ok: true, doc: next };
+    return insertTree.apply(next, { parentId: id, index: 0, tree: listCard(source) }, ctx);
   },
 };
 
@@ -1100,6 +1169,8 @@ export const setNodeClasses: Command<{ id: string; classes: string[] }> = {
 export const commands = {
   setCollection,
   removeCollection,
+  setBinding,
+  setListCollection,
   setProjectCss,
   setNodeClasses,
   setAnimations,

@@ -1,10 +1,25 @@
 import { registry } from '@ns/components';
-import { type CommandResult, contentText, type DocNode, type Link, type PropField, t } from '@ns/core';
-import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
-import { useId } from 'react';
+import {
+  type Collection,
+  type CommandResult,
+  canBind,
+  collectionById,
+  contentText,
+  type DocNode,
+  type Entry,
+  type Link,
+  type PropField,
+  parentOf,
+  type Site,
+  t,
+} from '@ns/core';
+import { ArrowDown, ArrowUp, Link2, Plus, Trash2, Unlink } from 'lucide-react';
+import { useEffect, useId, useState } from 'react';
 import { Button, IconButton } from '../ui/index.ts';
 import { AssetField } from './AssetField.tsx';
 import { AssetsField } from './AssetsField.tsx';
+import { listEntries } from './api.ts';
+import { entryTitle } from './ContentSpace.tsx';
 import { useEditing } from './editing.ts';
 import { Field, TextField } from './fields.tsx';
 import { type Inline, RichTextField, type RichValue } from './RichTextField.tsx';
@@ -75,6 +90,91 @@ function PropControl({
         <p className="hint">{t('inspector.editingInPlace')}</p>
       </Field>
     );
+  return (
+    <Bindable node={node} field={field}>
+      <Control node={node} field={field} id={id} value={value} set={set} onSet={onSet} />
+    </Bindable>
+  );
+}
+
+/** The collection whose entries feed a node: the one of the nearest collection list around it. */
+function scopeOf(doc: Site, id: string): Collection | undefined {
+  for (let node = parentOf(doc, id); node; node = parentOf(doc, node.id)) {
+    if (node.type === 'collection-list')
+      return typeof node.props.collection === 'string'
+        ? collectionById(doc, node.props.collection)
+        : undefined;
+  }
+  return undefined;
+}
+
+/**
+ * Inside a collection list, a content property can take its value from a field of the entry (CO-03):
+ * bound, it shows the field and an Unbind button; otherwise its control and a choice of fields.
+ */
+function Bindable({ node, field, children }: { node: DocNode; field: PropField; children: React.ReactNode }) {
+  const store = useStore();
+  const collection = useEditor((s) => scopeOf(s.doc, node.id));
+  const fields = collection?.fields.filter((f) => canBind(field, f)) ?? [];
+  const bound = node.bindings?.[field.prop];
+  const bind = (value: string | null) =>
+    store.dispatch('setBinding', { id: node.id, prop: field.prop, field: value }, t('inspector.bind'));
+  if (!collection || (!fields.length && !bound)) return <>{children}</>;
+  if (bound) {
+    const target = collection.fields.find((f) => f.id === bound.field);
+    return (
+      <Field label={field.label} stack>
+        <div className="binding">
+          <Link2 size={14} aria-hidden />
+          <span className="binding-field">
+            {t('inspector.boundTo', { field: target?.label ?? bound.field })}
+          </span>
+          <IconButton
+            size="sm"
+            label={t('inspector.unbind', { label: field.label })}
+            icon={Unlink}
+            onClick={() => bind(null)}
+          />
+        </div>
+      </Field>
+    );
+  }
+  return (
+    <>
+      {children}
+      <select
+        className="binding-choice"
+        aria-label={t('inspector.bindLabel', { label: field.label })}
+        value=""
+        onChange={(e) => e.target.value && bind(e.target.value)}
+      >
+        <option value="">{t('inspector.bindTo')}</option>
+        {fields.map((f) => (
+          <option key={f.id} value={f.id}>
+            {f.label}
+          </option>
+        ))}
+      </select>
+    </>
+  );
+}
+
+function Control({
+  node,
+  field,
+  id,
+  value,
+  set,
+  onSet,
+}: {
+  node: DocNode;
+  field: PropField;
+  id: string;
+  value: unknown;
+  set: (v: unknown) => CommandResult;
+  onSet?: PropSetter | undefined;
+}) {
+  const store = useStore();
   if (field.kind === 'stringList' && field.when && node.props[field.when.prop] !== field.when.equals)
     return null;
   switch (field.kind) {
@@ -113,6 +213,25 @@ function PropControl({
       );
     case 'menu':
       return <MenuField id={id} label={field.label} value={value as string | null} onChange={set} />;
+    case 'collection':
+      return (
+        <CollectionField
+          id={id}
+          label={field.label}
+          value={value as string | null}
+          onChange={(collection) =>
+            store.dispatch('setListCollection', { id: node.id, collection }, field.label)
+          }
+        />
+      );
+    case 'collectionField':
+      return (
+        <CollectionFieldField id={id} node={node} field={field} value={String(value ?? '')} onChange={set} />
+      );
+    case 'filterValue':
+      return (
+        <FilterValueField id={id} node={node} field={field} value={String(value ?? '')} onChange={set} />
+      );
     case 'asset':
       return <AssetField node={node} prop={field.prop} label={field.label} onSet={onSet} />;
     case 'assets':
@@ -438,5 +557,121 @@ function KeyValuesField(props: {
         {t('keyValues.add')}
       </Button>
     </fieldset>
+  );
+}
+
+function CollectionField(props: {
+  id: string;
+  label: string;
+  value: string | null;
+  onChange: (v: string | null) => unknown;
+}) {
+  const collections = useEditor((s) => s.doc.collections) ?? NONE;
+  return (
+    <Field label={props.label} htmlFor={props.id}>
+      <select
+        id={props.id}
+        value={props.value ?? ''}
+        onChange={(e) => props.onChange(e.target.value || null)}
+      >
+        <option value="">{t('collectionField.none')}</option>
+        {collections.map((c) => (
+          <option key={c.id} value={c.id}>
+            {c.name}
+          </option>
+        ))}
+      </select>
+    </Field>
+  );
+}
+
+/** A field of the list's collection (sort, filter). */
+function CollectionFieldField(props: {
+  id: string;
+  node: DocNode;
+  field: Extract<PropField, { kind: 'collectionField' }>;
+  value: string;
+  onChange: (v: string) => unknown;
+}) {
+  const collection = useEditor((s) =>
+    typeof props.node.props.collection === 'string'
+      ? collectionById(s.doc, props.node.props.collection)
+      : undefined,
+  );
+  if (!collection) return null;
+  return (
+    <Field label={props.field.label} htmlFor={props.id}>
+      <select id={props.id} value={props.value} onChange={(e) => props.onChange(e.target.value)}>
+        {props.field.none && <option value="">{t('collectionField.noFilter')}</option>}
+        {props.field.system && (
+          <>
+            <option value="updatedAt">{t('collectionField.updatedAt')}</option>
+            <option value="createdAt">{t('collectionField.createdAt')}</option>
+          </>
+        )}
+        {collection.fields.map((f) => (
+          <option key={f.id} value={f.id}>
+            {f.label}
+          </option>
+        ))}
+      </select>
+    </Field>
+  );
+}
+
+/** The value a filter compares with: a control that follows the type of the filtered field. */
+function FilterValueField(props: {
+  id: string;
+  node: DocNode;
+  field: Extract<PropField, { kind: 'filterValue' }>;
+  value: string;
+  onChange: (v: string) => unknown;
+}) {
+  const { id, node, value, onChange } = props;
+  const site = useEditor((s) => s.doc);
+  const collection =
+    typeof node.props.collection === 'string' ? collectionById(site, node.props.collection) : undefined;
+  const target = collection?.fields.find((f) => f.id === node.props[props.field.field]);
+  const [entries, setEntries] = useState<Entry[]>([]);
+  const referenced = target?.type === 'reference' ? target.collection : null;
+  useEffect(() => {
+    if (referenced) void listEntries(site.id, referenced).then(setEntries, () => setEntries([]));
+  }, [site.id, referenced]);
+  if (!target) return null;
+  const choices =
+    target.type === 'select'
+      ? target.options.map((o) => ({ value: o.value, label: o.label }))
+      : target.type === 'boolean'
+        ? [
+            { value: 'true', label: t('collectionField.yes') },
+            { value: 'false', label: t('collectionField.no') },
+          ]
+        : target.type === 'reference'
+          ? entries.map((e) => {
+              const c = collectionById(site, target.collection);
+              return { value: e.id, label: c ? entryTitle(c, e.values, e.slug) : e.slug };
+            })
+          : null;
+  return (
+    <Field label={props.field.label} htmlFor={id}>
+      {choices ? (
+        <select id={id} value={value} onChange={(e) => onChange(e.target.value)}>
+          <option value="" />
+          {choices.map((c) => (
+            <option key={c.value} value={c.value}>
+              {c.label}
+            </option>
+          ))}
+        </select>
+      ) : (
+        <input
+          id={id}
+          type={target.type === 'date' ? 'date' : target.type === 'number' ? 'number' : 'text'}
+          value={value}
+          maxLength={200}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      )}
+    </Field>
   );
 }

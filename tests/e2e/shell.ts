@@ -1472,6 +1472,34 @@ await check('CO-07 : collections, fiches, référence, version précédente', as
   await page.locator('.canvas-area').waitFor();
 });
 
+await check('CO-04 : liste de fiches liée aux champs, fiches prêtes dans le canevas', async () => {
+  // The journal, left open by an earlier scenario, takes the inspector's place.
+  if (await page.getByRole('list', { name: 'Journal des opérations' }).isVisible())
+    await page.getByRole('button', { name: 'Journal des opérations' }).click();
+  await canvas.locator('h1').first().click();
+  await page.locator('.library').getByRole('button', { name: 'Liste de fiches', exact: true }).click();
+  const inspector = page.locator('.inspector');
+  await inspector.getByLabel('Collection', { exact: true }).selectOption({ label: 'Catégories' });
+  const list = canvas.locator('.ns-collection-list');
+  // Prête : affichée ; brouillon : jamais.
+  await eventually(
+    () =>
+      list
+        .locator('h3')
+        .allTextContents()
+        .then((t) => t.join('|')),
+    'Chaises longues',
+    'fiches prêtes',
+  );
+  // Le titre de la carte est lié au champ : l’inspecteur le dit et permet de le délier.
+  await list.locator('h3').first().click();
+  await inspector.getByText('Champ : Titre').waitFor({ timeout: 2000 });
+  await inspector.getByRole('button', { name: 'Délier « Texte »' }).click();
+  await eventually(() => list.locator('h3').first().textContent(), 'Titre', 'texte de remplacement');
+  await inspector.getByLabel('Lier « Texte » à un champ').selectOption({ label: 'Titre' });
+  await eventually(() => list.locator('h3').first().textContent(), 'Chaises longues', 'liée de nouveau');
+});
+
 await check('Aucune erreur dans la console (hors échecs réseau provoqués par les tests)', async () => {
   const expected = /ERR_FAILED|status of 409|status of 412|status of 415|status of 422/;
   const unexpected = errors.filter((e) => !expected.test(e));

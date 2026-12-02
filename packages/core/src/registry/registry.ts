@@ -1,4 +1,6 @@
 import type { z } from 'zod';
+import { bindProps, type EntryScope } from '../document/bindings.ts';
+import type { Entry } from '../document/collections.ts';
 import type { DocNode, Site } from '../document/schema.ts';
 import type { ResponsiveStyle, StyleGroup } from '../style/schema.ts';
 
@@ -31,6 +33,12 @@ export type PropField =
   | { kind: 'assets'; prop: string; label: string; accept: readonly ('image' | 'svg')[] }
   /** Reference to a menu of `site.menus` (or null); checked by `loadSite`. */
   | { kind: 'menu'; prop: string; label: string }
+  /** A collection of the site (or null); checked by `loadSite`. */
+  | { kind: 'collection'; prop: string; label: string }
+  /** A field of the collection named by the `collection` prop; `system` adds the entry dates, `none` an empty choice. */
+  | { kind: 'collectionField'; prop: string; label: string; system?: boolean; none?: boolean }
+  /** A value compared with the field named by the `field` prop: its control follows that field's type. */
+  | { kind: 'filterValue'; prop: string; label: string; field: string }
   | { kind: 'number'; prop: string; label: string; min?: number; max?: number; step?: number }
   | {
       kind: 'select';
@@ -98,14 +106,22 @@ export type RenderContext = {
   mediaBase?: string | undefined;
   /** Prefix of page links (the Studio's site preview); none in exports. */
   basePath?: string | undefined;
+  /** Entries shown by collection lists, by collection id (CO-06); none: the placeholders. */
+  entries?: Readonly<Record<string, readonly Entry[]>> | undefined;
 };
 
 export { MEDIA_PATH } from '../document/links.ts';
 
 /** Props handed to a node's view. */
-export function viewProps(ctx: RenderContext, node: DocNode, registry: Registry): Record<string, unknown> {
+export function viewProps(
+  ctx: RenderContext,
+  node: DocNode,
+  registry: Registry,
+  scope?: EntryScope,
+): Record<string, unknown> {
   const def = registry.get(node.type);
-  return def?.resolve ? def.resolve(node.props, ctx, node) : node.props;
+  const props = scope && def ? bindProps(ctx.site, node, def.fields, scope) : node.props;
+  return def?.resolve ? def.resolve(props, ctx, node) : props;
 }
 
 /** Media ids placed by a node's fields (single media and media lists), with the kinds each accepts. */

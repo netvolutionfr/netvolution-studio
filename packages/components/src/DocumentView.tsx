@@ -1,14 +1,28 @@
-import { nodeClassName, pageRoots, type RenderContext, viewProps } from '@ns/core';
+import {
+  type EntryScope,
+  listItems,
+  nodeClassName,
+  pageRoots,
+  type RenderContext,
+  viewProps,
+} from '@ns/core';
 import { registry } from './definitions.ts';
 import { type View, views } from './views.ts';
 
-function NodeView({ ctx, id }: { ctx: RenderContext; id: string }) {
+function NodeView({ ctx, id, scope }: { ctx: RenderContext; id: string; scope?: EntryScope | undefined }) {
   const node = ctx.site.nodes[id];
   const Component = node && (views[node.type as keyof typeof views] as View<unknown> | undefined);
   if (!node || !Component) return null;
+  // A collection list repeats its item template, each one with its entry (CO-04).
+  const children =
+    node.type === 'collection-list'
+      ? listItems(ctx.site, node, ctx.entries)
+      : node.children.map((c) => ({ key: c, id: c, scope }));
   return (
-    <Component className={nodeClassName(node)} props={viewProps(ctx, node, registry)}>
-      {node.children.length ? node.children.map((c) => <NodeView key={c} ctx={ctx} id={c} />) : undefined}
+    <Component className={nodeClassName(node)} props={viewProps(ctx, node, registry, scope)}>
+      {children.length
+        ? children.map((c) => <NodeView key={c.key} ctx={ctx} id={c.id} scope={c.scope ?? scope} />)
+        : undefined}
     </Component>
   );
 }

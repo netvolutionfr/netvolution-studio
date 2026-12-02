@@ -37,6 +37,17 @@ const META: Record<CommandName, Meta> = {
     permission: 'site',
     effects: ['collections'],
   },
+  setBinding: {
+    description: 'Binds a content property of an element to a field of the current entry, or unbinds it.',
+    permission: 'content',
+    effects: ['nodes'],
+  },
+  setListCollection: {
+    description:
+      'Chooses the collection shown by a collection list; an empty list gets a card bound to its fields.',
+    permission: 'content',
+    effects: ['nodes'],
+  },
   updateNodeProps: {
     description: 'Changes content properties of an element (text, link, media…).',
     permission: 'content',

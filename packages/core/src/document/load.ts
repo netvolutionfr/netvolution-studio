@@ -343,8 +343,25 @@ function validateSemantics(doc: Site, registry: Registry): Diagnostic[] {
           key,
         );
     }
+    for (const prop of Object.keys(node.bindings ?? {})) {
+      const f = def.fields.find((x) => x.prop === prop);
+      if (!f || !['text', 'textarea', 'richText', 'asset', 'link'].includes(f.kind))
+        add(
+          'invalid-props',
+          msg('diagnostics.bindingProp', { prop, type: node.type }),
+          [...path, 'bindings', prop],
+          key,
+        );
+    }
     for (const f of def.fields) {
       const ref = node.props[f.prop];
+      if (f.kind === 'collection' && ref !== null && !(typeof ref === 'string' && collectionIds.has(ref)))
+        add(
+          'missing-collection',
+          msg('diagnostics.missingCollection', { id: String(ref) }),
+          [...path, 'props', f.prop],
+          key,
+        );
       if (
         f.kind === 'menu' &&
         ref !== null &&
@@ -471,6 +488,16 @@ function validateSemantics(doc: Site, registry: Registry): Diagnostic[] {
   for (const id of Object.keys(doc.nodes)) {
     if (!roots.has(id) && !parents.has(id))
       add('orphan-node', msg('diagnostics.orphan', { id }), ['nodes', id], id);
+  }
+  // Collection lists (CO-04): an item template and an optional empty state. Bindings need an entry:
+  // the node must be inside a list.
+  for (const [id, node] of Object.entries(doc.nodes)) {
+    if (node.type === 'collection-list' && node.children.length > 2)
+      add('child-not-allowed', msg('diagnostics.listChildren'), ['nodes', id, 'children'], id);
+    if (!node.bindings) continue;
+    let up = parents.get(id);
+    while (up && doc.nodes[up]?.type !== 'collection-list') up = parents.get(up);
+    if (!up) add('invalid-props', msg('diagnostics.bindingOutside'), ['nodes', id, 'bindings'], id);
   }
   return out;
 }

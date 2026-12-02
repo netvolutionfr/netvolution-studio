@@ -1,16 +1,20 @@
 import {
   animationConfig,
+  bindProps,
   contentText,
   customCss,
+  type EntryScope,
   fieldAssets,
   isPicture,
   linkHref,
+  listItems,
   MEDIA_PATH,
   nodeClassName,
   type Page,
   pagePath,
   pageRoots,
   type Registry,
+  type RenderContext,
   type Site,
   subtree,
   toCss,
@@ -36,18 +40,20 @@ export function generatePageFiles(
   site: Site,
   registry: Registry,
   readView: (type: string, file?: 'view.tsx' | 'island.ts') => string,
+  /** Ready entries by collection, shown by the collection lists (CO-04); none: their placeholders. */
+  entries?: RenderContext['entries'],
 ): Files {
   const files: Files = {};
   const usedTypes = new Map<string, string>();
   site = withNotFound(site);
   for (const page of site.pages.filter((p) => p.publish)) {
-    const ctx = { site, pageId: page.id };
+    const ctx = { site, pageId: page.id, entries };
     const used = new Set<string>();
     /** Interactive components of the page: their island is loaded by this page only. */
     const islands = new Set<string>();
     /** Raster images of the page, optimized at build time by astro:assets (ADR-0010). */
     const images = new Set<string>();
-    const emit = (id: string, depth: number): string => {
+    const emit = (id: string, depth: number, scope?: EntryScope): string => {
       const node = site.nodes[id];
       const def = node && registry.get(node.type);
       if (!node || !def) throw new Error(`Invalid site: node ${id}`);
@@ -56,8 +62,9 @@ export function generatePageFiles(
       if (def.island) islands.add(node.type);
       usedTypes.set(def.viewName, node.type);
       const pad = '  '.repeat(depth);
+      const bound = scope ? bindProps(site, node, def.fields, scope) : node.props;
       const raster = def.fields
-        .map((f) => (f.kind === 'asset' ? node.props[f.prop] : undefined))
+        .map((f) => (f.kind === 'asset' ? bound[f.prop] : undefined))
         .find((id): id is string => typeof id === 'string' && site.assets[id]?.kind === 'image');
       if (raster) images.add(raster);
       // Media lists (gallery): each raster item gets its variants; the view prop has the field's
@@ -69,15 +76,20 @@ export function generatePageFiles(
             .filter((id) => site.assets[id]?.kind === 'image')
         : [];
       for (const id of listRasters) images.add(id);
-      const props = js(viewProps(ctx, node, registry));
+      const props = js(viewProps(ctx, node, registry, scope));
       const value = raster
         ? `{ ...${props}, ...media[${js(raster)}] }`
         : list && listRasters.length
           ? `((p) => ({ ...p, ${list.prop}: p.${list.prop}.map((im) => (media[im.asset] ? { ...im, ...media[im.asset], full: media[im.asset].src } : im)) }))(${props})`
           : props;
       const open = `<${def.viewName} className=${js(nodeClassName(node))} props={${value}}`;
-      if (!node.children.length) return `${pad}${open} />`;
-      const children = node.children.map((c) => emit(c, depth + 1)).join('\n');
+      // A collection list repeats its item template, each one with its entry (CO-04).
+      const items =
+        node.type === 'collection-list'
+          ? listItems(site, node, entries)
+          : node.children.map((c) => ({ id: c, scope }));
+      if (!items.length) return `${pad}${open} />`;
+      const children = items.map((c) => emit(c.id, depth + 1, c.scope ?? scope)).join('\n');
       return `${pad}${open}>\n${children}\n${pad}</${def.viewName}>`;
     };
     const roots = pageRoots(site, page.id);

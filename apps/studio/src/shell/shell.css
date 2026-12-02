@@ -1778,3 +1778,17 @@ aside.panel {
 .content-pick {
   padding: var(--space-4);
 }
+.binding {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
+}
+.binding-field {
+  flex: 1;
+}
+.binding-choice {
+  margin-top: calc(-1 * var(--space-2));
+}

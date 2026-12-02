@@ -12,6 +12,7 @@ import {
   shellMessageSchema,
   tm,
   toCss,
+  validEntries,
 } from '@ns/core';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
@@ -221,7 +222,15 @@ function renderPage(data: Extract<ShellMessage, { type: 'render' }>) {
     toCss(result.doc, registry, pageRoots(result.doc, pageId), mediaBase) +
     customCss(result.doc, mediaBase ?? MEDIA_PATH);
   flushSync(() =>
-    root.render(<DocumentView key={generation} site={result.doc} pageId={pageId} mediaBase={mediaBase} />),
+    root.render(
+      <DocumentView
+        key={generation}
+        site={result.doc}
+        pageId={pageId}
+        mediaBase={mediaBase}
+        entries={validEntries(result.doc, data.entries)}
+      />,
+    ),
   );
   // Same enhanced markup as the exported page (tabs), so canvas and export stay identical.
   for (const init of canvasIslands) init(container);

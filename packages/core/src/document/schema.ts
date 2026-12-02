@@ -4,7 +4,7 @@ import { CUSTOM_CSS_MAX } from '../style/custom.ts';
 import { styleDeclsSchema } from '../style/schema.ts';
 import { familyNameSchema, tokensSchema } from '../style/tokens.ts';
 import { animationSchema } from './animations.ts';
-import { COLLECTIONS_MAX, collectionSchema } from './collections.ts';
+import { COLLECTIONS_MAX, collectionSchema, fieldIdSchema } from './collections.ts';
 import { entityIdSchema } from './ids.ts';
 import { linkSchema } from './links.ts';
 
@@ -63,6 +63,8 @@ export const nodeSchema = z.strictObject({
   animations: z.array(animationSchema).max(5).optional(),
   /** Custom classes (ADR-0023), the hooks of the project stylesheet; `ns-` is reserved. */
   classes: z.array(customClassSchema).min(1).max(8).optional(),
+  /** Properties fed by a field of the current entry (CO-03, ADR-0032); `props` keeps the placeholder. */
+  bindings: z.record(z.string().max(64), z.strictObject({ field: fieldIdSchema })).optional(),
 });
 
 /** Library metadata shared by every media kind (SB-06); optional, so older sites stay valid. */

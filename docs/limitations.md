@@ -49,7 +49,10 @@
 
 ## Content collections (ADR-0032, in progress)
 
-- Batches CO-A and CO-B delivered: collections, entries and their forms. The pages do not show the entries yet (CO-C, CO-D) and the export leaves them out (CO-E); the user guide chapter comes with CO-E.
+- Batches CO-A, CO-B and CO-C delivered: collections, entries and their forms, collection lists and bindings. No detail page per entry yet (CO-D); the user guide chapter comes with CO-E.
+- **Collection lists in the export (provisional):** the export writes the ready entries into the pages, one card per entry, as static markup. CO-E replaces this with Astro content collections (`src/content/`), pagination and the copy of the database. No pagination before CO-E: a list shows at most its limit (100).
+- Bound values are formatted in the site language (numbers, dates, the label of a choice); a format chosen per binding (`format`) is not offered. A list's filter compares one field with one value; filtering on the current entry comes with the detail pages (CO-D).
+- The canvas shows the ready entries of the collections saved on the server; a list without entries shows its empty state, or its card with the placeholders.
 - Saving the structure of a collection saves the whole project, as does adding a media from an entry form: the server checks the entries against the saved site. Other unsaved changes of the project are saved with them.
 - Undoing a change of structure after it was saved brings the old definition back in the Studio; a field removed then restored starts empty (its former values are set aside in the database, recoverable by hand).
 - The vocabulary of the glossary (`GLOSSARY.md`) is not applied yet to the pages: the interface still says "Publish (include in the export)" for an *included* page.
