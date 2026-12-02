@@ -1048,7 +1048,15 @@ export function createApi(options: ApiOptions) {
         if (input.build === true && builds.busy(id)) throw new HttpError(409, msg('server.building'));
         const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
         const outDir = inside(options.exportsDir, `${id}-${stamp}`);
-        const files = await exportProject(site, registry, outDir, { mediaDirs: [join(dir, 'media')] });
+        // Ready entries only: drafts never leave the project (CO-01).
+        const store = content(id);
+        const entries = Object.fromEntries(
+          (site.collections ?? []).map((c) => [c.id, store.list(c).filter((e) => e.status === 'ready')]),
+        );
+        const files = await exportProject(site, registry, outDir, {
+          mediaDirs: [join(dir, 'media')],
+          entries,
+        });
         let job: ReturnType<typeof builds.start> = null;
         if (input.build === true) {
           job = builds.start(id, outDir, inside(options.exportsDir, `${id}-${stamp}-static`));

@@ -3,6 +3,7 @@ import { accordion } from './accordion/definition.ts';
 import { accordionItem } from './accordion-item/definition.ts';
 import { button } from './button/definition.ts';
 import { carousel } from './carousel/definition.ts';
+import { collectionList } from './collection-list/definition.ts';
 import { container } from './container/definition.ts';
 import { divider } from './divider/definition.ts';
 import { form } from './form/definition.ts';
@@ -28,6 +29,7 @@ export const definitions = {
   container,
   stack,
   grid,
+  'collection-list': collectionList,
   heading,
   text,
   list,

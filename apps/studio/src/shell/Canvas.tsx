@@ -4,6 +4,7 @@ import {
   type CanvasMessage,
   canvasDragSource,
   canvasMessageSchema,
+  type Entry,
   inlineTarget,
   parentOf,
   type Rect,
@@ -16,7 +17,7 @@ import { AlignCenterVertical, AlignEndVertical, AlignStartVertical, StretchHoriz
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
 import { toParagraphs } from '../rich.ts';
 import { IconButton } from '../ui/index.ts';
-import { mediaBase } from './api.ts';
+import { listEntries, mediaBase } from './api.ts';
 import { canvasDrag, type DragState } from './drag.ts';
 import { getEditing, setEditing, useEditing } from './editing.ts';
 import { getMotion, useMotion } from './motion.ts';
@@ -43,6 +44,10 @@ export function Canvas(props: {
 }) {
   const store = useStore();
   const doc = useEditor((s) => s.doc);
+  const saved = useEditor((s) => s.savedDoc.collections);
+  const entries = useReadyEntries(doc.id, saved);
+  const entriesRef = useRef(entries);
+  entriesRef.current = entries;
   const pageId = useEditor((s) => s.pageId);
   const selection = useEditor((s) => s.selection);
   const motion = useMotion();
@@ -119,6 +124,7 @@ export function Canvas(props: {
         pageId: after.pageId,
         mediaBase: mediaBase(after.doc.id),
         motion: getMotion(),
+        entries: entriesRef.current,
       });
     };
     // An element grabbed in the canvas (ED-02): the node it moves, and the gesture in client coordinates.
@@ -230,9 +236,16 @@ export function Canvas(props: {
   // ponytail: whole document per change; send patches if large pages make this measurable (R9).
   useEffect(() => {
     if (!ready) return;
-    const message: ShellMessage = { type: 'render', doc, pageId, mediaBase: mediaBase(doc.id), motion };
+    const message: ShellMessage = {
+      type: 'render',
+      doc,
+      pageId,
+      mediaBase: mediaBase(doc.id),
+      motion,
+      entries,
+    };
     frame.current?.contentWindow?.postMessage(message, '*');
-  }, [doc, pageId, ready, motion]);
+  }, [doc, pageId, ready, motion, entries]);
   useEffect(() => {
     const onReplay = (e: Event) => {
       const message: ShellMessage = {
@@ -496,4 +509,36 @@ function rootLayout(doc: Site, nodeId: string): string | undefined {
   let id = nodeId;
   for (let parent = parentOf(doc, id); parent; parent = parentOf(doc, id)) id = parent.id;
   return doc.layouts?.find((l) => l.rootId === id)?.id;
+}
+
+/** Event sent after an entry is saved, deleted or restored: the canvas reads the entries again. */
+export const ENTRIES_CHANGED = 'ns:entries';
+
+/** Ready entries of the site's collections, read from the server (CO-06): what the lists show. */
+function useReadyEntries(projectId: string, saved: Site['collections']) {
+  const [entries, setEntries] = useState<Record<string, Entry[]>>({});
+  // Saved collections only: the server knows the others once the project is saved.
+  const ids = (saved ?? []).map((c) => c.id).join(',');
+  useEffect(() => {
+    let live = true;
+    const load = async () => {
+      const list = await Promise.all(
+        ids
+          .split(',')
+          .filter(Boolean)
+          .map(async (c) => [
+            c,
+            (await listEntries(projectId, c).catch(() => [])).filter((e) => e.status === 'ready'),
+          ]),
+      );
+      if (live) setEntries(Object.fromEntries(list));
+    };
+    void load();
+    window.addEventListener(ENTRIES_CHANGED, load);
+    return () => {
+      live = false;
+      window.removeEventListener(ENTRIES_CHANGED, load);
+    };
+  }, [projectId, ids]);
+  return entries;
 }

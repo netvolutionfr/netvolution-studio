@@ -3,7 +3,7 @@
 **Document:** `docs/specifications/08-content-collections.md`
 **Version:** 1.0
 **Depends on:** `00-foundations.md` (§3.3 CMS independence, §3.4 content separate from the composition, §3.5 static publishing), `02-site-builder.md` (SB-06 media, SB-10 export, SB-11 checks, SB-12 archive), ADR-0008 (per-project persistence), ADR-0020 (rich text)
-**Decision:** [ADR-0032](../architecture/adr/ADR-0032-content-collections.md) (accepted) · **Batches CO-A and CO-B delivered**
+**Decision:** [ADR-0032](../architecture/adr/ADR-0032-content-collections.md) (accepted) · **Batches CO-A, CO-B and CO-C delivered**
 
 ## 1. Starting point
 
@@ -59,6 +59,7 @@ A collection has an id, a name, a singular label ("Article"), a slug field, and 
 - A binding is allowed only between compatible types: text field → text of a Heading, Text or Button label; rich text → Text; image → Image; link → Button or link target; date → text with a format (in the site language); number → text with a format.
 - In the inspector, a bound property shows the field name and a button to unbind it. Styles are never bound.
 - A node with bindings is valid only inside a context that provides an entry (CO-04, CO-05): `loadSite` and the checks refuse the others.
+- **Delivered (CO-C):** `bindings?: { [prop]: { field } }` (no `format` yet: values follow the site language); command `setBinding`; in the inspector, inside a list, every compatible property offers *Bind to a field…*, and a bound one shows its field and *Unbind*. A binding to a removed or incompatible field shows the placeholder.
 
 ### CO-04 — Collection list
 
@@ -68,6 +69,7 @@ A new container component, `collection-list`:
 - **Its child is the item template**, designed like any container (a card: image, heading, date, excerpt, "Read more" button), bound to the entry's fields; it is repeated for every entry.
 - **Empty state:** a second child, shown when no entry matches.
 - Layout of the repetition: the list is a Flex or Grid container (presets), so the responsive behavior is the designer's as usual.
+- **Delivered (CO-C):** the list is a grid (3 columns by default); props `collection`, `sortBy` (a field, or the entry's creation or last change), `sortDir`, `limit` (1–100), `filterField`, `filterOp` (`equals`, `contains`, `before`, `after`), `filterValue`. Choosing the collection of an empty list (`setListCollection`) proposes a card: the first picture, the first text field as a heading, the next field as a text, each bound, their labels as placeholders. Removing a collection still shown by a list is refused. Pagination and the filter on the current entry come with CO-E and CO-D.
 
 ### CO-05 — Detail pages
 

@@ -3,6 +3,7 @@ import Accordion from './accordion/view.tsx';
 import AccordionItem from './accordion-item/view.tsx';
 import Button from './button/view.tsx';
 import Carousel from './carousel/view.tsx';
+import CollectionList from './collection-list/view.tsx';
 import Container from './container/view.tsx';
 import type { definitions } from './definitions.ts';
 import Divider from './divider/view.tsx';
@@ -34,6 +35,7 @@ export const views: { [K in keyof Defs]: View<ViewPropsOf<Defs[K]>> } = {
   container: Container,
   stack: Stack,
   grid: Grid,
+  'collection-list': CollectionList,
   heading: Heading,
   text: Text,
   list: List,

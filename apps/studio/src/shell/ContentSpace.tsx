@@ -23,6 +23,7 @@ import {
   saveEntry,
   uploadMedia,
 } from './api.ts';
+import { ENTRIES_CHANGED } from './Canvas.tsx';
 import { CollectionDialog } from './CollectionDialog.tsx';
 import { getSession, save } from './persistence.ts';
 import { RichTextField } from './RichTextField.tsx';
@@ -120,6 +121,8 @@ function Entries({ collection, onStructure }: { collection: Collection; onStruct
     try {
       setEntries(await listEntries(projectId, collection.id));
       setError(null);
+      // The canvas, kept loaded behind this space, shows the entries as they are now.
+      window.dispatchEvent(new Event(ENTRIES_CHANGED));
     } catch (e) {
       setError((e as Error).message);
     }

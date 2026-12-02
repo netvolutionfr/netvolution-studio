@@ -7,6 +7,7 @@ import {
   fieldAssets,
   pageRoots,
   type Registry,
+  type RenderContext,
   type Site,
   subtree,
 } from '@ns/core';
@@ -85,6 +86,7 @@ export async function mediaFiles(
   doc: Site,
   registry: Registry,
   mediaDirs: readonly string[],
+  entries: RenderContext['entries'] = {},
 ): Promise<Files> {
   const placed = new Set<string>();
   // Linked media and sharing images are served as is from public/media/.
@@ -92,6 +94,14 @@ export async function mediaFiles(
     ...assetLinkTargets(doc.menus ?? []),
     ...doc.pages.flatMap((p) => (p.publish && p.seo?.image ? [p.seo.image] : [])),
   ]);
+  // Pictures and files of the entries (CO-04), placed like the nodes' own media.
+  for (const c of doc.collections ?? [])
+    for (const e of entries[c.id] ?? []) {
+      for (const f of c.fields)
+        if ((f.type === 'image' || f.type === 'file') && typeof e.values[f.id] === 'string')
+          placed.add(e.values[f.id] as string);
+      for (const id of assetLinkTargets(e.values)) linked.add(id);
+    }
   for (const node of exportedNodes(doc)) {
     for (const id of assetLinkTargets(node.props)) linked.add(id);
     // Background images are referenced by the stylesheets, served as is (ADR-0017).
@@ -126,14 +136,14 @@ export async function exportProject(
   doc: Site,
   registry: Registry,
   outDir: string,
-  options: { mediaDirs?: readonly string[] } = {},
+  options: { mediaDirs?: readonly string[]; entries?: RenderContext['entries'] } = {},
 ) {
   const existing = await readdir(outDir).catch(() => []);
   if (existing.length) throw new Error(`Export directory is not empty: ${outDir}`);
   const files = {
     ...(await templateFiles()),
-    ...generatePageFiles(doc, registry, await readViews(doc)),
-    ...(await mediaFiles(doc, registry, options.mediaDirs ?? [])),
+    ...generatePageFiles(doc, registry, await readViews(doc), options.entries),
+    ...(await mediaFiles(doc, registry, options.mediaDirs ?? [], options.entries)),
     ...siteFiles(doc),
     'README.md': readme(doc),
   };

@@ -324,7 +324,12 @@
     "classes": "Classes CSS (séparées par des espaces)",
     "classesDone": "Classes CSS",
     "classesHint": "Pour la feuille « CSS du projet » (Système de design). Classe interne : ",
-    "editingInPlace": "En cours d’édition sur la page."
+    "editingInPlace": "En cours d’édition sur la page.",
+    "bind": "Lier à un champ",
+    "bindTo": "Lier à un champ…",
+    "bindLabel": "Lier « {{label}} » à un champ",
+    "boundTo": "Champ : {{field}}",
+    "unbind": "Délier « {{label}} »"
   },
   "canvas": {
     "resize": "Redimensionner",
@@ -980,7 +985,10 @@
     "duplicateField": "Champ « {{id}} » défini deux fois dans la collection « {{collection}} »",
     "missingCollection": "Référence à une collection absente : {{id}}",
     "fieldRange": "Champ « {{id}} » : minimum supérieur au maximum",
-    "duplicateOption": "Champ « {{id}} » : la même option deux fois"
+    "duplicateOption": "Champ « {{id}} » : la même option deux fois",
+    "bindingProp": "La propriété « {{prop}} » d’un élément {{type}} ne peut pas être liée à un champ.",
+    "bindingOutside": "Un élément lié à un champ doit se trouver dans une liste de fiches.",
+    "listChildren": "Une liste de fiches contient un modèle de carte et, au besoin, un état vide : deux éléments au plus."
   },
   "css": {
     "escapedName": "Échappement interdit dans un nom",
@@ -1096,7 +1104,8 @@
     "deletedParam": "{{id}} : paramètre supprimé",
     "collectionsLimit": "{{max}} collections au plus",
     "missingCollection": "Collection introuvable : {{id}}",
-    "collectionUsed": "Utilisée par la collection {{names}} : supprimez d’abord son champ de référence"
+    "collectionUsed": "Utilisée par la collection {{names}} : supprimez d’abord son champ de référence",
+    "collectionInList": "Cette collection est affichée par une liste de fiches : supprimez la liste ou choisissez d’abord une autre collection."
   },
   "notices": {
     "instancesUpdated_one": "{{count}} instance mise à jour",
@@ -1504,6 +1513,26 @@
           "select": "Liste de choix"
         }
       }
+    },
+    "collectionList": {
+      "name": "Liste de fiches",
+      "fields": {
+        "collection": "Collection",
+        "sortBy": "Trier par",
+        "sortDir": "Ordre",
+        "limit": "Nombre de fiches",
+        "filterField": "Filtrer sur",
+        "filterOp": "Condition",
+        "filterValue": "Valeur"
+      },
+      "options": {
+        "asc": "Croissant",
+        "desc": "Décroissant",
+        "equals": "Est",
+        "contains": "Contient",
+        "before": "Avant / inférieur à",
+        "after": "Après / supérieur à"
+      }
     }
   },
   "content": {
@@ -1758,5 +1787,13 @@
     "suggestSlug": "Proposer",
     "entryPanel": "Fiche",
     "pick": "Choisissez une fiche dans le tableau, ou créez-en une nouvelle ({{name}})."
+  },
+  "collectionField": {
+    "none": "Choisir une collection",
+    "noFilter": "Aucun filtre",
+    "updatedAt": "Dernière modification",
+    "createdAt": "Création",
+    "yes": "Oui",
+    "no": "Non"
   }
 }

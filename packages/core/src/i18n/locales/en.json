@@ -324,7 +324,12 @@
     "classes": "CSS classes (separated by spaces)",
     "classesDone": "CSS classes",
     "classesHint": "For the “Project CSS” stylesheet (Design system). Internal class: ",
-    "editingInPlace": "Being edited on the page."
+    "editingInPlace": "Being edited on the page.",
+    "bind": "Bind to a field",
+    "bindTo": "Bind to a field…",
+    "bindLabel": "Bind “{{label}}” to a field",
+    "boundTo": "Field: {{field}}",
+    "unbind": "Unbind “{{label}}”"
   },
   "canvas": {
     "resize": "Resize",
@@ -980,7 +985,10 @@
     "duplicateField": "Field “{{id}}” defined twice in the collection “{{collection}}”",
     "missingCollection": "Reference to a missing collection: {{id}}",
     "fieldRange": "Field “{{id}}”: minimum above the maximum",
-    "duplicateOption": "Field “{{id}}”: the same option twice"
+    "duplicateOption": "Field “{{id}}”: the same option twice",
+    "bindingProp": "The property “{{prop}}” of a {{type}} cannot be bound to a field.",
+    "bindingOutside": "An element bound to a field must be inside a collection list.",
+    "listChildren": "A collection list holds an item template and, optionally, an empty state: two elements at most."
   },
   "css": {
     "escapedName": "Escape not allowed in a name",
@@ -1096,7 +1104,8 @@
     "deletedParam": "{{id}}: deleted parameter",
     "collectionsLimit": "{{max}} collections at most",
     "missingCollection": "Collection not found: {{id}}",
-    "collectionUsed": "Used by the collection {{names}}: remove its reference field first"
+    "collectionUsed": "Used by the collection {{names}}: remove its reference field first",
+    "collectionInList": "This collection is shown by a collection list: remove the list or choose another collection first."
   },
   "notices": {
     "instancesUpdated_one": "{{count}} instance updated",
@@ -1504,6 +1513,26 @@
           "select": "Choice list"
         }
       }
+    },
+    "collectionList": {
+      "name": "Collection list",
+      "fields": {
+        "collection": "Collection",
+        "sortBy": "Sort by",
+        "sortDir": "Order",
+        "limit": "Number of entries",
+        "filterField": "Filter on",
+        "filterOp": "Condition",
+        "filterValue": "Value"
+      },
+      "options": {
+        "asc": "Ascending",
+        "desc": "Descending",
+        "equals": "Is",
+        "contains": "Contains",
+        "before": "Before / less than",
+        "after": "After / more than"
+      }
     }
   },
   "content": {
@@ -1758,5 +1787,13 @@
     "suggestSlug": "Suggest",
     "entryPanel": "Entry",
     "pick": "Choose an entry in the table, or create a new {{name}}."
+  },
+  "collectionField": {
+    "none": "Choose a collection",
+    "noFilter": "No filter",
+    "updatedAt": "Last change",
+    "createdAt": "Creation",
+    "yes": "Yes",
+    "no": "No"
   }
 }
