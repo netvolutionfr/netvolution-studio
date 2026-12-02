@@ -18,8 +18,11 @@ of entries per collection.
 2. **`node:sqlite`, no dependency.** Node's built-in module (`DatabaseSync`, SQLite 3.53 with Node 26)
    is present in the desktop application and in the Docker image. Prepared statements only; table and
    column names come from validated ids. WAL mode, the Studio server as the only writer.
-3. **Migrations from the definitions.** Adding a field adds a column; removing one drops it after a
-   confirmation; changing a field's type is refused in this version.
+3. **Migrations from the definitions.** Saving the site brings the tables to its collections, in one
+   transaction, before `site.json` is written. Adding a field adds a column; removing a field or a
+   collection renames its column or table out of the way (recoverable by hand, as ADR-0008); changing a
+   field's type is refused in this version. References are checked by the server, not by SQL foreign
+   keys (SQLite cannot drop a column that carries one).
 4. **Bindings on the nodes.** `bindings?: { [prop]: { field, format? } }`, next to `props`, whose value
    stays the placeholder. A `collection-list` component repeats its item template; a page can be the
    template of a collection. The canvas and the export render the same entries with the same views.
@@ -42,8 +45,9 @@ of entries per collection.
 
 ## Consequences
 
-- A second persistence next to `site.json`: the archive (SB-12) and the duplication of a project carry
-  it; a backup copy is consistent only when made by the server (SQLite backup API).
+- A second persistence next to `site.json`. The archive (SB-12) carries the entries as JSON, checked on
+  import; the server closes the database before copying or moving a project folder, so that its
+  journal is merged.
 - The checks (SB-11) span both: bindings, references, slugs.
 - Content changes reach the public site only with a new build; no automatic rebuild.
 - The node and site schemas gain optional fields: no migration of existing sites.

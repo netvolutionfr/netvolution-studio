@@ -4,6 +4,7 @@ import { CUSTOM_CSS_MAX } from '../style/custom.ts';
 import { styleDeclsSchema } from '../style/schema.ts';
 import { familyNameSchema, tokensSchema } from '../style/tokens.ts';
 import { animationSchema } from './animations.ts';
+import { COLLECTIONS_MAX, collectionSchema } from './collections.ts';
 import { entityIdSchema } from './ids.ts';
 import { linkSchema } from './links.ts';
 
@@ -274,6 +275,8 @@ export const siteSchema = z.strictObject({
   symbols: z.array(symbolSchema).max(200).optional(),
   /** Project stylesheet (ADR-0023), as typed; checked by `checkCustomCss`, published from its output. */
   customCss: z.string().max(CUSTOM_CSS_MAX).optional(),
+  /** Content collections (ADR-0032): their definitions; the entries are in the project's database. */
+  collections: z.array(collectionSchema).max(COLLECTIONS_MAX).optional(),
 });
 
 export type Breakpoint = z.infer<typeof breakpointSchema>;

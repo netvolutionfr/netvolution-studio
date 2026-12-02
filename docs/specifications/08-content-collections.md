@@ -3,7 +3,7 @@
 **Document:** `docs/specifications/08-content-collections.md`
 **Version:** 1.0
 **Depends on:** `00-foundations.md` (§3.3 CMS independence, §3.4 content separate from the composition, §3.5 static publishing), `02-site-builder.md` (SB-06 media, SB-10 export, SB-11 checks, SB-12 archive), ADR-0008 (per-project persistence), ADR-0020 (rich text)
-**Decision:** [ADR-0032](../architecture/adr/ADR-0032-content-collections.md) (accepted)
+**Decision:** [ADR-0032](../architecture/adr/ADR-0032-content-collections.md) (accepted) · **Batch CO-A delivered**
 
 ## 1. Starting point
 
@@ -39,16 +39,16 @@ A collection has an id, a name, a singular label ("Article"), a slug field, and 
 | `select` | TEXT | One value among the options declared |
 | `reference` | TEXT | Id of **one** entry of another collection (a product's category, an article's author) |
 
-- Every field has a stable id, a label, `required`, and an optional help text. The id never changes: renaming a field only changes its label.
+- Every field has a stable id, a label, `required`, and an optional help text. The id never changes: renaming a field only changes its label. `required` applies to published entries: a draft may be incomplete.
 - Every entry has system fields: `id`, `slug`, `status` (`draft` or `published`), `createdAt`, `updatedAt`. No scheduled publishing in this version (§10, D5).
 
 ### CO-02 — Storage
 
 - **Definitions in the site model.** The collections and their fields are part of the site (`site.collections`, validated by `loadSite`, versioned with `schemaVersion`): the templates refer to them, and the checks need them.
-- **Entries in `content.sqlite`**, in the project folder (ADR-0008), one table per collection, one column per field, named after the field ids (never after labels typed by the user). Foreign keys for references; unique slug per collection.
-- **Schema changes** are applied to the database as migrations in one transaction: adding a field adds a column; removing a field asks for a confirmation that names the number of filled values, then drops the column; changing a field's type is refused (§10, D6): the designer adds a new field and removes the old one.
+- **Entries in `content.sqlite`**, in the project folder (ADR-0008), one table per collection, one column per field, named after the field ids (never after labels typed by the user). Unique slug per collection. References are checked by the server on every write (the referenced entry must exist); an entry used by others cannot be deleted until the references are removed. No SQL foreign key: SQLite cannot drop a column that carries one.
+- **Schema changes** are applied to the database as migrations in one transaction: adding a field adds a column; removing a field asks for a confirmation that names the number of filled values, then renames the column out of the way (`_removed_<field>_<date>`): its data is no longer used but stays recoverable by hand, as deleted projects are (ADR-0008); a removed collection's table is renamed the same way; changing a field's type is refused (§10, D6): the designer adds a new field and removes the old one.
 - **WAL mode** and one writer (the Studio server); the database is never served as a file.
-- **Archive (SB-12)** and duplication of a project carry `content.sqlite`. Site templates (CS-02) carry the collections and optionally sample entries.
+- **Archive (SB-12)** carries the entries as JSON (`entries`, by collection), checked as when entered when the archive is imported (invalid entries are left out and counted); the duplication of a project copies `content.sqlite`. Site templates (CS-02) carry the collections and optionally sample entries.
 - **Undo:** entering content is not part of the canvas history (ADR-0003). Each entry keeps its previous version, restorable in one click (§10, D7).
 
 ## 4. Templates

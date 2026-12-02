@@ -32,6 +32,8 @@ export type DiagnosticCode =
   | 'duplicate-id'
   | 'missing-layout'
   | 'missing-menu'
+  | 'missing-collection'
+  | 'invalid-field'
   | 'invalid-css';
 
 export type Diagnostic = {
@@ -257,6 +259,35 @@ function validateSemantics(doc: Site, registry: Registry): Diagnostic[] {
     for (const target of assetLinkTargets(r.to))
       if (!doc.assets[target])
         add('missing-asset', msg('diagnostics.redirectMissingAsset', { id: target }), ['redirects', i, 'to']);
+  });
+
+  const collectionIds = new Set<string>();
+  for (const c of doc.collections ?? []) collectionIds.add(c.id);
+  const seenCollections = new Set<string>();
+  doc.collections?.forEach((c, i) => {
+    const path = ['collections', i];
+    if (seenCollections.has(c.id))
+      add('duplicate-id', msg('diagnostics.duplicateCollection', { id: c.id }), [...path, 'id']);
+    seenCollections.add(c.id);
+    const fieldIds = new Set<string>();
+    c.fields.forEach((f, j) => {
+      const fieldPath = [...path, 'fields', j];
+      if (fieldIds.has(f.id))
+        add('duplicate-id', msg('diagnostics.duplicateField', { collection: c.id, id: f.id }), [
+          ...fieldPath,
+          'id',
+        ]);
+      fieldIds.add(f.id);
+      if (f.type === 'reference' && !collectionIds.has(f.collection))
+        add('missing-collection', msg('diagnostics.missingCollection', { id: f.collection }), [
+          ...fieldPath,
+          'collection',
+        ]);
+      if (f.type === 'number' && f.min !== undefined && f.max !== undefined && f.min > f.max)
+        add('invalid-field', msg('diagnostics.fieldRange', { id: f.id }), fieldPath);
+      if (f.type === 'select' && new Set(f.options.map((o) => o.value)).size !== f.options.length)
+        add('invalid-field', msg('diagnostics.duplicateOption', { id: f.id }), [...fieldPath, 'options']);
+    });
   });
 
   if (doc.customCss) {

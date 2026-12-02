@@ -975,7 +975,12 @@
     "cycle": "Cycle détecté : {{id}} → {{child}}",
     "multipleParents": "{{id}} a plusieurs parents",
     "missingRoot": "Racine inexistante : {{id}}",
-    "orphan": "Nœud non rattaché à une page, un layout ou un composant : {{id}}"
+    "orphan": "Nœud non rattaché à une page, un layout ou un composant : {{id}}",
+    "duplicateCollection": "Collection « {{id}} » définie deux fois",
+    "duplicateField": "Champ « {{id}} » défini deux fois dans la collection « {{collection}} »",
+    "missingCollection": "Référence à une collection absente : {{id}}",
+    "fieldRange": "Champ « {{id}} » : minimum supérieur au maximum",
+    "duplicateOption": "Champ « {{id}} » : la même option deux fois"
   },
   "css": {
     "escapedName": "Échappement interdit dans un nom",
@@ -1216,7 +1221,17 @@
     "internal": "Erreur interne",
     "json": "JSON invalide",
     "lanAddress": "Aucune adresse sur le réseau local : connectez cet ordinateur à un réseau Wi-Fi ou Ethernet",
-    "lanShare": "Ce projet n’est pas partagé sur le réseau local"
+    "lanShare": "Ce projet n’est pas partagé sur le réseau local",
+    "collection": "Collection inconnue",
+    "entry": "Entrée introuvable",
+    "entryInvalid": "Entrée invalide",
+    "slugTaken": "Cette adresse est déjà utilisée par une autre entrée",
+    "entryUsed_one": "Utilisée par {{count}} autre entrée : retirez d’abord la référence",
+    "entryUsed_other": "Utilisée par {{count}} autres entrées : retirez d’abord les références",
+    "entriesLimit": "{{max}} entrées au plus par collection",
+    "fieldType": "Le type du champ « {{field}} » ({{collection}}) ne peut pas changer : ajoutez plutôt un nouveau champ",
+    "referenceMissing": "Champ « {{field}} » : l’entrée référencée n’existe pas",
+    "noPrevious": "Aucune version précédente à restaurer"
   },
   "components": {
     "accordionItem": {
@@ -1640,5 +1655,22 @@
     "value": "Valeur {{n}}",
     "remove": "Supprimer le champ caché {{n}}",
     "add": "Ajouter un champ caché"
+  },
+  "entries": {
+    "type": "Valeur d’un type inattendu",
+    "oneLine": "Une seule ligne",
+    "maxLength": "{{max}} caractères au plus",
+    "min": "{{min}} au moins",
+    "max": "{{max}} au plus",
+    "decimals": "{{decimals}} décimales au plus",
+    "date": "Date invalide",
+    "asset": "Média absent de la bibliothèque",
+    "image": "Une image est attendue",
+    "link": "Lien invalide",
+    "option": "Valeur hors des options",
+    "reference": "Référence d’entrée invalide",
+    "required": "Obligatoire pour publier",
+    "status": "Statut attendu : brouillon ou publié",
+    "unknownField": "Champ inconnu"
   }
 }

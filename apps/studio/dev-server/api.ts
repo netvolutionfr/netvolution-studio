@@ -13,8 +13,12 @@ import {
   AiError,
   type Asset,
   aiRequestSchema,
+  type Collection,
+  checkEntry,
   checkSite,
+  collectionById,
   commandCatalog,
+  entryIdSchema,
   issueMessage,
   loadSite,
   MEDIA_PATH,
@@ -26,6 +30,7 @@ import {
 import { exportProject } from '../../../packages/export-astro/src/write.ts';
 import { type AiConfig, createAiService } from './ai/service.ts';
 import { type BuildJob, createBuilds, writeZip } from './build.ts';
+import { ContentError, type ContentStore, openContent, type StoredEntry } from './content.ts';
 import type { Lan } from './lan.ts';
 import { checkSvg, cleanName, EXT_TYPE, guessFont, MAX_UPLOAD, MEDIA_FILE, MEDIA_TYPES } from './media.ts';
 import {
@@ -99,6 +104,8 @@ type Archive = {
   version: number;
   site: unknown;
   media: Record<string, unknown>;
+  /** Entries of the content collections (ADR-0032), by collection id. */
+  entries?: Record<string, unknown>;
   template?: { name: string; description: string };
 };
 
@@ -207,6 +214,27 @@ export function createApi(options: ApiOptions) {
     await atomicWrite(join(dir, 'site.json'), content);
     return etagOf(content);
   };
+  /** Databases of the content collections, open while the server runs (ADR-0032). */
+  const contents = new Map<string, ContentStore>();
+  const contentFile = (dir: string) => join(dir, 'content.sqlite');
+  const content = (id: string) => {
+    let store = contents.get(id);
+    if (!store) {
+      store = openContent(contentFile(projectDir(id)));
+      contents.set(id, store);
+    }
+    return store;
+  };
+  /** Before the project folder is copied or moved: the database is closed, its journal merged. */
+  const closeContent = (id: string) => {
+    contents.get(id)?.close();
+    contents.delete(id);
+  };
+  /** Tables follow the collections of the site about to be saved; a refused change keeps the old site. */
+  const syncContent = async (id: string, site: Site) => {
+    if (!site.collections?.length && !(await stat(contentFile(projectDir(id))).catch(() => null))) return;
+    content(id).sync(site.collections ?? []);
+  };
   const newProjectId = async () => {
     for (;;) {
       const id = randomId('p', 10);
@@ -285,7 +313,12 @@ export function createApi(options: ApiOptions) {
       const content = await readFile(inside(projectDir(id), 'media', asset.file)).catch(() => null);
       if (content) media[asset.file] = content.toString('base64');
     }
-    return { format: ARCHIVE_FORMAT, version: 1, site, media };
+    let entries: Record<string, StoredEntry[]> | null = null;
+    if (site.collections?.length) {
+      await syncContent(id, site);
+      entries = content(id).dump(site.collections);
+    }
+    return { format: ARCHIVE_FORMAT, version: 1, site, media, ...(entries && { entries }) };
   };
 
   /** New project from an archive or template; every media file is checked like an upload. */
@@ -316,8 +349,33 @@ export function createApi(options: ApiOptions) {
       }
       await atomicWrite(inside(dir, 'media', asset.file), content);
     }
+    // Entries are checked as when entered; invalid ones are left out and counted.
+    let skippedEntries = 0;
+    if (site.collections?.length) {
+      const store = content(id);
+      store.sync(site.collections);
+      const entries = (typeof archive.entries === 'object' && archive.entries) || {};
+      for (const c of site.collections) {
+        const list = (entries as Record<string, unknown>)[c.id];
+        for (const raw of Array.isArray(list) ? (list as StoredEntry[]) : []) {
+          const checked = checkEntry(site, c, raw);
+          const dates = [raw?.createdAt, raw?.updatedAt].every(
+            (d) => typeof d === 'string' && !Number.isNaN(Date.parse(d)),
+          );
+          if (!checked.ok || !entryIdSchema.safeParse(raw.id).success || !dates) {
+            skippedEntries++;
+            continue;
+          }
+          try {
+            store.insert(c, raw.id, checked.entry, raw.createdAt, raw.updatedAt);
+          } catch {
+            skippedEntries++;
+          }
+        }
+      }
+    }
     const etag = await writeSite(dir, site);
-    return { id, etag, missingMedia };
+    return { id, etag, missingMedia, ...(skippedEntries && { skippedEntries }) };
   };
 
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<boolean> {
@@ -541,6 +599,7 @@ export function createApi(options: ApiOptions) {
           }
           if (!copied) missingMedia++;
         }
+        await syncContent(id, site);
         const etag = await writeSite(dir, site);
         send(201, { id, etag, missingMedia }, { etag });
         return true;
@@ -793,6 +852,41 @@ export function createApi(options: ApiOptions) {
       throw new HttpError(404, msg('server.route'));
     }
 
+    // Entries of a content collection (CO-A, ADR-0032), validated against the saved definitions:
+    // GET/POST …/collections/:cid/entries, GET/PUT/DELETE …/entries/:eid, POST …/entries/:eid/restore.
+    const entries =
+      /^\/api\/projects\/([^/]+)\/collections\/([^/]+)\/entries(?:\/([^/]+)(\/restore)?)?$/.exec(
+        url.pathname,
+      );
+    if (entries) {
+      const id = decodeURIComponent(entries[1] as string);
+      const site = JSON.parse(await readSite(id)) as Site;
+      const all: Collection[] = site.collections ?? [];
+      const collection = collectionById(site, decodeURIComponent(entries[2] as string));
+      if (!collection) throw new HttpError(404, msg('server.collection'));
+      const store = content(id);
+      store.sync(all);
+      const eid = entries[3] === undefined ? undefined : decodeURIComponent(entries[3]);
+      if (eid !== undefined && !entryIdSchema.safeParse(eid).success)
+        throw new HttpError(404, msg('server.entry'));
+      const input = async () => {
+        const checked = checkEntry(site, collection, await jsonBody(req));
+        if (!checked.ok) throw new HttpError(422, msg('server.entryInvalid'), checked.errors);
+        return checked.entry;
+      };
+      const route = `${req.method} ${eid === undefined ? '' : ':eid'}${entries[4] ?? ''}`;
+      if (route === 'GET ') send(200, store.list(collection));
+      else if (route === 'POST ') send(201, store.create(all, collection, await input(), randomId('e', 10)));
+      else if (route === 'GET :eid') send(200, store.get(collection, eid as string));
+      else if (route === 'PUT :eid') send(200, store.update(all, collection, eid as string, await input()));
+      else if (route === 'DELETE :eid') {
+        store.remove(all, collection, eid as string);
+        send(200, {});
+      } else if (route === 'POST :eid/restore') send(200, store.restore(all, collection, eid as string));
+      else throw new HttpError(404, msg('server.route'));
+      return true;
+    }
+
     const project = /^\/api\/projects\/([^/]+)(\/[a-z]+)?$/.exec(url.pathname);
     if (project) {
       const id = decodeURIComponent(project[1] as string);
@@ -814,6 +908,7 @@ export function createApi(options: ApiOptions) {
         }
         const site = validDocument(await jsonBody(req));
         if (site.id !== id) throw new HttpError(400, msg('server.siteId'));
+        await syncContent(id, site);
         const etag = await writeSite(dir, site);
         send(200, { etag }, { etag });
         return true;
@@ -825,6 +920,7 @@ export function createApi(options: ApiOptions) {
         if (options.secrets)
           for (const t of await readTargets(id)) await options.secrets.delete(secretKey(id, t.id));
         const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+        closeContent(id);
         await rename(dir, inside(trashDir, `${id}-${stamp}`));
         send(200, {});
         return true;
@@ -833,6 +929,7 @@ export function createApi(options: ApiOptions) {
         const site = JSON.parse(await readSite(id)) as Site;
         const copyId = await newProjectId();
         const copyDir = inside(projectsDir, copyId);
+        closeContent(id);
         await cp(dir, copyDir, { recursive: true });
         await writeSite(copyDir, { ...site, id: copyId, name: `${site.name} (copie)`.slice(0, 200) });
         send(201, { id: copyId });
@@ -1002,12 +1099,13 @@ export function createApi(options: ApiOptions) {
     handle(req, res)
       .then((handled) => handled || next())
       .catch((e: unknown) => {
-        const status = e instanceof HttpError ? e.status : 500;
+        const known = e instanceof HttpError || e instanceof ContentError;
+        const status = known ? e.status : 500;
         if (status === 500) console.error(e);
         res.writeHead(status, { 'content-type': 'application/json; charset=utf-8' });
         res.end(
           JSON.stringify({
-            error: e instanceof HttpError ? e.detail : msg('server.internal'),
+            error: known ? e.detail : msg('server.internal'),
             ...(e instanceof HttpError && e.details ? { diagnostics: e.details } : {}),
           }),
         );
