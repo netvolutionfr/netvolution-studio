@@ -174,6 +174,39 @@ describe('content collections', () => {
     expect((await call('GET', entries(id, 'products'))).body).toEqual([]);
   });
 
+  it('exports the ready entries as content collections and as a database without drafts', async () => {
+    const { id } = await project([categories]);
+    const ready = await call('POST', entries(id, 'categories'), {
+      slug: 'chairs',
+      status: 'ready',
+      values: { title: 'Chairs' },
+    });
+    await call('PUT', `${entries(id, 'categories')}/${ready.body.id}`, {
+      slug: 'chairs',
+      status: 'ready',
+      values: { title: 'Seats' },
+    });
+    await call('POST', entries(id, 'categories'), {
+      slug: 'draft',
+      status: 'draft',
+      values: { title: 'Draft' },
+    });
+    const { body: site } = await call('GET', `/api/projects/${id}`);
+    const exported = await call('POST', `/api/projects/${id}/export`, { site });
+    expect(exported.status).toBe(201);
+    const json = JSON.parse(await readFile(join(exported.body.path, 'src/content/categories.json'), 'utf8'));
+    expect(json.map((e: { slug: string }) => e.slug)).toEqual(['chairs']);
+    const db = new DatabaseSync(join(exported.body.path, 'data/content.sqlite'), { readOnly: true });
+    try {
+      const rows = db.prepare('SELECT * FROM "c_categories"').all() as Record<string, unknown>[];
+      expect(rows.map((r) => [r._slug, r._status, r._previous, r.title])).toEqual([
+        ['chairs', 'ready', null, 'Seats'],
+      ]);
+    } finally {
+      db.close();
+    }
+  });
+
   it('carries the entries in the project archive', async () => {
     const { id } = await project([categories, products]);
     const cat = await call('POST', entries(id, 'categories'), {

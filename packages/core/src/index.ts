@@ -4,6 +4,18 @@ export * from './document/animations.ts';
 export * from './document/bindings.ts';
 export * from './document/check.ts';
 export * from './document/collections.ts';
+export {
+  type Binding,
+  type BindingKind,
+  bindView,
+  type ContentEntry,
+  matchEntries,
+  type Pagination,
+  pageCount,
+  pagedPath,
+  pagination,
+  type RenderData,
+} from './document/content-runtime.ts';
 export * from './document/links.ts';
 export * from './document/load.ts';
 export * from './document/rich.ts';

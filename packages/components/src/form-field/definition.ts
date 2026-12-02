@@ -66,6 +66,7 @@ export const formField = defineComponent({
       kind: 'text',
       prop: 'name',
       label: t('components.formField.fields.name'),
+      bindable: false,
       follows: 'label',
       hint: t('components.formField.hints.name'),
     },

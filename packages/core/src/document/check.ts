@@ -3,11 +3,12 @@ import { type Message, msg } from '../i18n/index.ts';
 import type { Registry } from '../registry/registry.ts';
 import { pageRoots } from '../style/css.ts';
 import { backgroundAssets } from '../style/schema.ts';
-import { entryPathConflicts } from './bindings.ts';
-import type { Entry } from './collections.ts';
+import { canBind, entryPathConflicts, type ListQuery } from './bindings.ts';
+import { collectionById, type Entry } from './collections.ts';
+import { matchEntries } from './content-runtime.ts';
 import { assetLinkTargets, entryLinkTargets, type Link, pageLinkTargets, pagePath } from './links.ts';
 import { type Diagnostic, loadSite } from './load.ts';
-import { nodeAtPath, type Site, subtree } from './schema.ts';
+import { isPicture, nodeAtPath, type Site, subtree } from './schema.ts';
 
 /** A pre-export check (SB-11): errors block the export, warnings are shown. */
 export type Check = Omit<Diagnostic, 'code'> & {
@@ -71,6 +72,8 @@ export function checkSite(
       error('entry-slug-conflict', msg('checks.entrySlugConflict', { path }), ['pages']);
   }
   const exportedRoots = new Set<string>();
+  const parents = new Map<string, string>();
+  for (const n of Object.values(site.nodes)) for (const c of n.children) parents.set(c, n.id);
   for (const page of published) {
     const nodes = pageRoots(site, page.id).flatMap((r) => subtree(site, r));
     for (const id of nodes) exportedRoots.add(id);
@@ -132,8 +135,6 @@ export function checkSite(
 
   // Contact forms (ADR-0026): sent somewhere, with fields, each name once, never nested; a field
   // only inside a form (containers accepting anything cannot refuse it).
-  const parents = new Map<string, string>();
-  for (const n of Object.values(site.nodes)) for (const c of n.children) parents.set(c, n.id);
   const formOf = (id: string) => {
     for (let p = parents.get(id); p; p = parents.get(p)) if (site.nodes[p]?.type === 'form') return p;
   };
@@ -166,6 +167,82 @@ export function checkSite(
     const consent = fields.some((f) => f?.props.type === 'checkbox' && f.props.required === true);
     if (fields.some((f) => f?.props.type === 'email') && !consent)
       warn('form-no-consent', msg('checks.formNoConsent', { name }), ['nodes', id]);
+  }
+
+  // Content (CO-10): bindings to a field that is gone or of another type; with the entries, references
+  // to missing entries, pictures without alternative text, lists whose filter matches nothing.
+  const scopeOf = (id: string) => {
+    let root = id;
+    for (let p = parents.get(id); p; p = parents.get(p)) {
+      const list = site.nodes[p];
+      if (list?.type === 'collection-list')
+        return typeof list.props.collection === 'string'
+          ? collectionById(site, list.props.collection)
+          : undefined;
+      root = p;
+    }
+    const detail = site.pages.find((p) => p.rootId === root)?.detail;
+    return detail && collectionById(site, detail.collection);
+  };
+  for (const id of exportedRoots) {
+    const node = site.nodes[id];
+    const def = node && registry.get(node.type);
+    if (!node?.bindings || !def) continue;
+    const collection = scopeOf(id);
+    for (const [prop, { field }] of Object.entries(node.bindings)) {
+      const target = collection?.fields.find((f) => f.id === field);
+      const control = def.fields.find((f) => f.prop === prop);
+      if (!target || !control || !canBind(control, target))
+        error('binding-field', msg('checks.bindingField', { name: node.name ?? node.type, field }), [
+          'nodes',
+          id,
+          'bindings',
+          prop,
+        ]);
+    }
+  }
+  if (entries) {
+    const ready = (c: string) => (entries[c] ?? []).filter((e) => e.status === 'ready');
+    for (const c of site.collections ?? []) {
+      let noAlt = 0;
+      for (const e of ready(c.id))
+        for (const f of c.fields) {
+          const value = e.values[f.id];
+          if (
+            f.type === 'reference' &&
+            typeof value === 'string' &&
+            !entries[f.collection]?.some((x) => x.id === value)
+          )
+            error(
+              'entry-reference-missing',
+              msg('checks.entryReference', { name: c.name, slug: e.slug, field: f.label }),
+              ['collections', c.id],
+            );
+          const asset = f.type === 'image' && typeof value === 'string' ? site.assets[value] : undefined;
+          if (asset && isPicture(asset) && !asset.alt) noAlt++;
+        }
+      if (noAlt)
+        warn('entry-image-alt', msg('checks.entryImageAlt', { name: c.name, count: noAlt }), [
+          'collections',
+          c.id,
+        ]);
+    }
+    for (const id of exportedRoots) {
+      const node = site.nodes[id];
+      const q = node?.props as unknown as ListQuery | undefined;
+      if (node?.type !== 'collection-list' || !q?.collection || !q.filterField) continue;
+      if (q.filterOp === 'sameAs' || q.filterOp === 'refersTo') continue;
+      const collection = collectionById(site, q.collection);
+      if (
+        collection &&
+        ready(collection.id).length &&
+        !matchEntries(collection, ready(collection.id), q).length
+      )
+        warn('list-filter-empty', msg('checks.listFilterEmpty', { name: node.name ?? collection.name }), [
+          'nodes',
+          id,
+        ]);
+    }
   }
 
   // Shared components (ADR-0011): instances behind their definition, or edited outside their parameters.

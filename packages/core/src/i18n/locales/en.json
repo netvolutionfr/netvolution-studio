@@ -993,7 +993,9 @@
     "listChildren": "A collection list holds an item template and, optionally, an empty state: two elements at most.",
     "duplicateDetail": "The collection “{{name}}” already has a detail page.",
     "detailHome": "The home page cannot be a detail page.",
-    "missingField": "Reference to a missing field: {{id}}"
+    "missingField": "Reference to a missing field: {{id}}",
+    "paginatedList": "A paginated collection list must be on a page of the site, not a detail page, a header, a footer or a component.",
+    "paginatedLists": "A page holds one paginated collection list at most."
   },
   "css": {
     "escapedName": "Escape not allowed in a name",
@@ -1064,7 +1066,11 @@
     "entryLinkMissing": "{{where}}: link to a deleted entry",
     "entryLinkNoDetail": "{{where}}: link to an entry of “{{name}}”, a collection without a published detail page (the link leads nowhere)",
     "entryLinkDraft": "{{where}}: link to the draft entry “{{slug}}” (the link leads nowhere until it is ready)",
-    "entrySlugConflict": "The address {{path}} is both a page and the page of an entry"
+    "entrySlugConflict": "The address {{path}} is both a page and the page of an entry",
+    "bindingField": "{{name}}: bound to the field “{{field}}”, removed or of another type (the placeholder is shown)",
+    "entryReference": "{{name}}, entry “{{slug}}”: the field “{{field}}” refers to a deleted entry",
+    "entryImageAlt": "{{name}}: {{count}} picture(s) of ready entries without alternative text in the media library",
+    "listFilterEmpty": "{{name}}: the filter of the list matches no ready entry"
   },
   "errors": {
     "missingNode": "Node does not exist: {{id}}",
@@ -1533,7 +1539,8 @@
         "limit": "Number of entries",
         "filterField": "Filter on",
         "filterOp": "Condition",
-        "filterValue": "Value"
+        "filterValue": "Value",
+        "paginate": "Paginate"
       },
       "options": {
         "asc": "Ascending",
@@ -1687,6 +1694,11 @@
       "consentField": "consent",
       "notice": "The information you enter is only used to answer you.",
       "choose": "Choose…"
+    },
+    "pagination": {
+      "nav": "Pages",
+      "previous": "Previous",
+      "next": "Next"
     }
   },
   "stringList": {

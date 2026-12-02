@@ -47,6 +47,7 @@ export const form = defineComponent({
       kind: 'text',
       prop: 'action',
       label: t('components.form.fields.action'),
+      bindable: false,
       hint: t('components.form.hints.action'),
     },
     { kind: 'text', prop: 'submitLabel', label: t('components.form.fields.submitLabel') },

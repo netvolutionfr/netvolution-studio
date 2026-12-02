@@ -532,9 +532,21 @@ function validateSemantics(doc: Site, registry: Registry): Diagnostic[] {
   // Collection lists (CO-04): an item template and an optional empty state. Bindings need an entry:
   // the node must be inside a list or on a detail page.
   const detailRoots = new Set(doc.pages.flatMap((p) => (p.detail ? [p.rootId] : [])));
+  const paginated = new Set<string>();
   for (const [id, node] of Object.entries(doc.nodes)) {
     if (node.type === 'collection-list' && node.children.length > 2)
       add('child-not-allowed', msg('diagnostics.listChildren'), ['nodes', id, 'children'], id);
+    // A paginated list gives its page numbered addresses: one list per ordinary page (CO-04).
+    if (node.type === 'collection-list' && node.props.paginate === true) {
+      let root = id;
+      for (let up = parents.get(id); up; up = parents.get(up)) root = up;
+      const page = doc.pages.find((p) => p.rootId === root);
+      if (!page || page.detail)
+        add('invalid-props', msg('diagnostics.paginatedList'), ['nodes', id, 'props', 'paginate'], id);
+      else if (paginated.has(root))
+        add('invalid-props', msg('diagnostics.paginatedLists'), ['nodes', id, 'props', 'paginate'], id);
+      paginated.add(root);
+    }
     if (!node.bindings) continue;
     // Inside a list, or on a detail page (the page's root carries its entry).
     let up: string | undefined = id;

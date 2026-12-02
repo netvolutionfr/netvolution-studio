@@ -2,7 +2,7 @@
 // current entry, inside a collection list. The value in `props` stays the placeholder, shown when the
 // field is empty or outside any entry.
 import { z } from 'zod';
-import type { PropField } from '../registry/registry.ts';
+import type { ComponentDefinition, PropField } from '../registry/registry.ts';
 import {
   type Collection,
   checkEntry,
@@ -12,8 +12,19 @@ import {
   entryIdSchema,
   type Field,
 } from './collections.ts';
-import { pagePath } from './links.ts';
-import type { Inline } from './rich.ts';
+import {
+  type Binding,
+  type BindingKind,
+  entrySeo,
+  fieldText,
+  type ListQuery,
+  type RenderData,
+  selectEntries as runtimeSelect,
+} from './content-runtime.ts';
+import { MEDIA_PATH, pagePath } from './links.ts';
+
+export { fieldText };
+
 import type { Detail, DocNode, Page, Site } from './schema.ts';
 
 /** The entry a node is rendered with: one repetition of a collection list, or a detail page's entry. */
@@ -26,13 +37,11 @@ export function canBind(prop: PropField, field: Field): boolean {
   switch (prop.kind) {
     case 'text':
     case 'textarea':
-      return TEXTUAL.has(field.type);
+      return prop.bindable !== false && TEXTUAL.has(field.type);
     case 'richText':
       return TEXTUAL.has(field.type) || field.type === 'richText';
     case 'asset':
-      return field.type === 'image'
-        ? prop.accept.some((a) => a === 'image' || a === 'svg')
-        : field.type === 'file' && prop.accept.includes('file');
+      return field.type === 'image' && prop.accept.some((a) => a === 'image' || a === 'svg');
     case 'link':
       return field.type === 'link';
     default:
@@ -40,140 +49,76 @@ export function canBind(prop: PropField, field: Field): boolean {
   }
 }
 
-/** A field's value as text, in the site language (numbers, dates, the label of a choice). */
-export function fieldText(field: Field, value: unknown, lang: string): string | null {
-  if (value === null || value === undefined || value === '') return null;
-  switch (field.type) {
-    case 'number': {
-      const digits = field.decimals ?? 2;
-      return new Intl.NumberFormat(lang, { maximumFractionDigits: digits }).format(value as number);
-    }
-    case 'date':
-      return new Intl.DateTimeFormat(lang, { dateStyle: 'long', timeZone: 'UTC' }).format(
-        new Date(`${value as string}T00:00:00Z`),
-      );
-    case 'dateTime':
-      return new Intl.DateTimeFormat(lang, { dateStyle: 'long', timeStyle: 'short', timeZone: 'UTC' }).format(
-        new Date(`${value as string}:00Z`),
-      );
-    case 'select':
-      return field.options.find((o) => o.value === value)?.label ?? null;
+/** How a bound property of a component reaches its view (content runtime); null: not bindable. */
+export function bindingKind(def: ComponentDefinition, prop: string): BindingKind | null {
+  const f = def.fields.find((x) => x.prop === prop);
+  switch (f?.kind) {
+    case 'richText':
+      return f.paragraphs ? 'paragraphs' : 'runs';
+    case 'asset':
+      return f.accept.some((a) => a === 'image' || a === 'svg') ? 'image' : null;
+    case 'link':
+      return 'href';
+    case 'text':
+    case 'textarea':
+      if (f.bindable === false) return null;
+      // The alternative of a picture is left empty when the picture is decorative.
+      return def.type === 'image' && prop === 'alt' ? 'alt' : 'text';
     default:
-      return typeof value === 'string' ? value : null;
+      return null;
   }
 }
 
-/** Paragraphs of a field's value, for a rich text property. */
-function paragraphsOf(field: Field, value: unknown, lang: string): Inline[][] | null {
-  if (field.type === 'richText') return Array.isArray(value) && value.length ? (value as Inline[][]) : null;
-  const text = fieldText(field, value, lang);
-  if (!text) return null;
-  return text
-    .split(/\n{2,}/)
-    .filter((p) => p.trim())
-    .map((p) => [{ text: p }]);
+/** The bound properties of a node, in their order, for `bindView`; incompatible fields left out. */
+export function nodeBindings(def: ComponentDefinition, node: DocNode, collection: Collection): Binding[] {
+  return Object.entries(node.bindings ?? {}).flatMap(([prop, { field }]): Binding[] => {
+    const kind = bindingKind(def, prop);
+    const control = def.fields.find((f) => f.prop === prop);
+    const target = collection.fields.find((f) => f.id === field);
+    if (!kind || !control || !target || !canBind(control, target)) return [];
+    return [[kind, prop, field, ...(node.props.decorative === true ? [true] : [])] as Binding];
+  });
 }
 
-/**
- * Props of a node rendered with an entry: each bound property takes the field's value, converted to the
- * property's shape; an empty field, an unknown field or an incompatible one keeps the placeholder.
- */
-export function bindProps(
-  site: Site,
-  node: DocNode,
-  fields: readonly PropField[],
-  scope: EntryScope,
-): Record<string, unknown> {
-  if (!node.bindings) return node.props;
-  // Values of the entry, already checked against their fields: not the document's JSON props.
-  const props: Record<string, unknown> = { ...node.props };
-  const lang = site.settings.lang;
-  for (const [prop, binding] of Object.entries(node.bindings)) {
-    const field = scope.collection.fields.find((f) => f.id === binding.field);
-    const control = fields.find((f) => f.prop === prop);
-    if (!field || !control || !canBind(control, field)) continue;
-    const value = scope.values[field.id];
-    if (control.kind === 'richText') {
-      const paragraphs = paragraphsOf(field, value, lang);
-      if (!paragraphs) continue;
-      // One paragraph only (a heading): its runs; several are joined by a line break.
-      props[prop] = control.paragraphs
-        ? paragraphs
-        : paragraphs.flatMap((runs, i) => (i ? [{ text: '\n' }, ...runs] : runs));
-    } else if (control.kind === 'asset') {
-      if (typeof value !== 'string' || !site.assets[value]) continue;
-      props[prop] = value;
-      // The library's alternative text describes the bound picture, not the placeholder.
-      const asset = site.assets[value];
-      if ('alt' in props && asset && 'alt' in asset && asset.alt) props.alt = asset.alt;
-    } else if (control.kind === 'link') {
-      if (value) props[prop] = value;
-    } else {
-      const text = fieldText(field, value, lang);
-      if (text) props[prop] = text;
-    }
-  }
-  return props;
+/** What the content runtime needs of a render (links, media, entries); cached per render context. */
+const renderData = new WeakMap<object, RenderData>();
+export function contentData(ctx: {
+  site: Site;
+  basePath?: string | undefined;
+  mediaBase?: string | undefined;
+  entries?: Readonly<Record<string, readonly Entry[]>> | undefined;
+}): RenderData {
+  const cached = renderData.get(ctx);
+  if (cached) return cached;
+  const { site } = ctx;
+  const data: RenderData = {
+    lang: site.settings.lang,
+    base: ctx.basePath ?? '',
+    mediaBase: ctx.mediaBase ?? MEDIA_PATH,
+    pages: Object.fromEntries(site.pages.map((p) => [p.id, pagePath(p.slug)])),
+    assets: site.assets,
+    details: Object.fromEntries(
+      site.pages.flatMap((p) => (p.detail ? [[p.detail.collection, pagePath(p.slug)]] : [])),
+    ),
+    entries: ctx.entries ?? {},
+  };
+  renderData.set(ctx, data);
+  return data;
 }
 
-/** What a collection list shows (CO-04): its source, filter, sort and limit. */
-export type ListQuery = {
-  collection: string | null;
-  sortBy: string;
-  sortDir: 'asc' | 'desc';
-  limit: number;
-  filterField: string;
-  /** `sameAs`: same value as the current entry's field; `refersTo`: the field references the current entry. */
-  filterOp: 'equals' | 'contains' | 'before' | 'after' | 'sameAs' | 'refersTo';
-  filterValue: string;
-};
+/** What a collection list shows (CO-04): its source, filter, sort and page size. */
+export type { ListQuery } from './content-runtime.ts';
 /** Sort keys that are not fields. */
 export const SYSTEM_SORTS = ['updatedAt', 'createdAt'] as const;
 
-const compare = (a: unknown, b: unknown) =>
-  a === b
-    ? 0
-    : a === null || a === undefined || a === ''
-      ? 1
-      : b === null || b === undefined || b === ''
-        ? -1
-        : typeof a === 'number' && typeof b === 'number'
-          ? a - b
-          : String(a).localeCompare(String(b));
-
-/**
- * The entries a list shows, in order; an unknown filter or sort field is ignored, as is a filter on the
- * current entry without one (outside a detail page). The current entry is never listed with it.
- */
+/** The entries a list shows (its first page); an unknown filter or sort field is ignored. */
 export function selectEntries(
   collection: Collection,
   entries: readonly Entry[],
   q: ListQuery,
   current?: EntryScope,
 ): Entry[] {
-  const relative = q.filterOp === 'sameAs' || q.filterOp === 'refersTo';
-  const filter = relative && !current ? undefined : collection.fields.find((f) => f.id === q.filterField);
-  const wanted = q.filterValue.trim().toLowerCase();
-  const kept = filter
-    ? entries.filter((e) => {
-        const v = e.values[filter.id];
-        if (v === null || v === undefined) return false;
-        if (q.filterOp === 'refersTo') return v === current?.id;
-        if (q.filterOp === 'sameAs') return e.id !== current?.id && v === current?.values[filter.id];
-        if (q.filterOp === 'contains')
-          return (fieldText(filter, v, 'en') ?? '').toLowerCase().includes(wanted);
-        if (q.filterOp === 'equals') return String(v).toLowerCase() === wanted;
-        const order = compare(
-          typeof v === 'number' ? v : String(v),
-          filter.type === 'number' ? Number(wanted) : wanted,
-        );
-        return q.filterOp === 'before' ? order < 0 : order > 0;
-      })
-    : [...entries];
-  const sort = collection.fields.find((f) => f.id === q.sortBy);
-  const key = (e: Entry) => (sort ? e.values[sort.id] : q.sortBy === 'createdAt' ? e.createdAt : e.updatedAt);
-  kept.sort((a, b) => (q.sortDir === 'asc' ? 1 : -1) * compare(key(a), key(b)) || compare(a.slug, b.slug));
-  return kept.slice(0, q.limit);
+  return runtimeSelect(collection, entries, q, current) as Entry[];
 }
 
 const entryShape = z.strictObject({
@@ -257,22 +202,17 @@ export function renderedPages(
       if (!page.detail) return [{ page }];
       const collection = collectionById(site, page.detail.collection);
       if (!collection) return [];
-      const seo = detailSeoFields(collection, page.detail);
-      const lang = site.settings.lang;
+      const fields = detailSeoFields(collection, page.detail);
+      const ids = { title: fields.title?.id, description: fields.description?.id, image: fields.image?.id };
       return (entries?.[collection.id] ?? []).map((e) => {
-        const text = (f: Field | undefined) => (f ? fieldText(f, e.values[f.id], lang) : null) ?? undefined;
-        const image = seo.image && e.values[seo.image.id];
+        const seo = entrySeo(collection, e, ids, site.settings.lang);
+        const image = seo.image && site.assets[seo.image] ? seo.image : page.seo?.image;
         return {
           page: {
             ...page,
             slug: page.slug ? `${page.slug}/${e.slug}` : e.slug,
-            title: text(seo.title) ?? e.slug,
-            seo: {
-              ...page.seo,
-              title: text(seo.title)?.slice(0, 120),
-              description: text(seo.description)?.slice(0, 320),
-              image: typeof image === 'string' && site.assets[image] ? image : page.seo?.image,
-            },
+            title: seo.title ?? e.slug,
+            seo: { ...page.seo, title: seo.title, description: seo.description, image },
           },
           entry: { collection, id: e.id, values: e.values },
         };
