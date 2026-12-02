@@ -1697,9 +1697,9 @@
     "entryTitle": "Title",
     "status": "Status",
     "updated": "Modified",
-    "slug": "Address",
-    "slugHelp": "Last part of the entry's address: lowercase letters, digits and hyphens.",
-    "statusHelp": "Only ready entries go into the exported site.",
+    "slug": "Web address",
+    "slugHelp": "End of the web address of this entry's page, suggested from its title: {{url}}",
+    "statusHelp": "Only entries marked Ready appear on the site.",
     "invalid": "Some fields need attention.",
     "saveEntry": "Save",
     "restore": "Restore the previous version",
@@ -1723,7 +1723,7 @@
     "removeField": "Remove the field {{label}}",
     "confirmRemoveField_one": "{{count}} entry has a value for “{{label}}”. Remove the field? Its values will no longer be used.",
     "confirmRemoveField_other": "{{count}} entries have a value for “{{label}}”. Remove the field? Its values will no longer be used.",
-    "newField": "New field",
+    "newField": "Field name",
     "addField": "Add a field",
     "remove": "Delete the collection",
     "confirmRemove_one": "Delete the collection “{{name}}” and set aside its {{count}} entry?",
@@ -1753,6 +1753,7 @@
       "reference": "Entry of another collection"
     },
     "space": "Content",
-    "spaceTip": "Collections and their entries"
+    "spaceTip": "Collections and their entries",
+    "onTheSite": "On the site"
   }
 }

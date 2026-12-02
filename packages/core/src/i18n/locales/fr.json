@@ -1697,9 +1697,9 @@
     "entryTitle": "Titre",
     "status": "Statut",
     "updated": "Modifiée",
-    "slug": "Adresse",
-    "slugHelp": "Dernière partie de l’adresse de la fiche : minuscules, chiffres et tirets.",
-    "statusHelp": "Seules les fiches prêtes vont dans le site exporté.",
+    "slug": "Adresse web",
+    "slugHelp": "Fin de l’adresse web de la page de cette fiche, proposée à partir de son titre : {{url}}",
+    "statusHelp": "Seules les fiches au statut « Prête » apparaissent sur le site.",
     "invalid": "Certains champs sont à corriger.",
     "saveEntry": "Enregistrer",
     "restore": "Restaurer la version précédente",
@@ -1723,7 +1723,7 @@
     "removeField": "Supprimer le champ {{label}}",
     "confirmRemoveField_one": "{{count}} fiche a une valeur pour « {{label}} ». Supprimer le champ ? Ses valeurs ne seront plus utilisées.",
     "confirmRemoveField_other": "{{count}} fiches ont une valeur pour « {{label}} ». Supprimer le champ ? Ses valeurs ne seront plus utilisées.",
-    "newField": "Nouveau champ",
+    "newField": "Nom du champ",
     "addField": "Ajouter un champ",
     "remove": "Supprimer la collection",
     "confirmRemove_one": "Supprimer la collection « {{name}} » et mettre de côté sa fiche ({{count}}) ?",
@@ -1753,6 +1753,7 @@
       "reference": "Fiche d’une autre collection"
     },
     "space": "Contenu",
-    "spaceTip": "Les collections et leurs fiches"
+    "spaceTip": "Les collections et leurs fiches",
+    "onTheSite": "Sur le site"
   }
 }

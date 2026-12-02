@@ -1756,3 +1756,15 @@ aside.panel {
   flex-wrap: wrap;
   justify-content: flex-start;
 }
+.content-page {
+  display: grid;
+  gap: var(--space-3);
+  margin: var(--space-2) 0 0;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+.content-page legend {
+  padding: 0 var(--space-2);
+  color: var(--text-muted);
+}

@@ -307,30 +307,39 @@ function EntryForm(props: {
             onChange={(v) => setValue(f, v)}
           />
         ))}
-        <Row label={t('collections.slug')} error={errors.slug} help={t('collections.slugHelp')}>
-          {(id) => (
-            <input
-              id={id}
-              value={input.slug}
-              onChange={(e) => {
-                setSlugTouched(true);
-                setInput((i) => ({ ...i, slug: e.target.value }));
-              }}
-            />
-          )}
-        </Row>
-        <Row label={t('collections.status')} error={errors.status} help={t('collections.statusHelp')}>
-          {(id) => (
-            <select
-              id={id}
-              value={input.status}
-              onChange={(e) => setInput((i) => ({ ...i, status: e.target.value as EntryInput['status'] }))}
-            >
-              <option value="draft">{t('collections.draft')}</option>
-              <option value="ready">{t('collections.ready')}</option>
-            </select>
-          )}
-        </Row>
+        <fieldset className="content-page">
+          <legend>{t('collections.onTheSite')}</legend>
+          <Row
+            label={t('collections.slug')}
+            error={errors.slug}
+            help={t('collections.slugHelp', {
+              url: `${site.settings.siteUrl ?? ''}/…/${input.slug || '…'}/`,
+            })}
+          >
+            {(id) => (
+              <input
+                id={id}
+                value={input.slug}
+                onChange={(e) => {
+                  setSlugTouched(true);
+                  setInput((i) => ({ ...i, slug: e.target.value }));
+                }}
+              />
+            )}
+          </Row>
+          <Row label={t('collections.status')} error={errors.status} help={t('collections.statusHelp')}>
+            {(id) => (
+              <select
+                id={id}
+                value={input.status}
+                onChange={(e) => setInput((i) => ({ ...i, status: e.target.value as EntryInput['status'] }))}
+              >
+                <option value="draft">{t('collections.draft')}</option>
+                <option value="ready">{t('collections.ready')}</option>
+              </select>
+            )}
+          </Row>
+        </fieldset>
         {message && (
           <p className="field-error" role="alert">
             {message}

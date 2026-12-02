@@ -37,6 +37,18 @@ export function fieldIdOf(label: string, taken: Set<string>) {
 
 type Draft = Field;
 
+/** Ids of the fields not saved yet follow their names (`Prix TTC` → `prixTtc`); saved ids never change. */
+function named(fields: Draft[], saved: Collection | undefined): Draft[] {
+  const kept = new Set(fields.filter((f) => saved?.fields.some((s) => s.id === f.id)).map((f) => f.id));
+  const taken = new Set(kept);
+  return fields.map((f) => {
+    if (kept.has(f.id)) return f;
+    const id = fieldIdOf(f.label, taken);
+    taken.add(id);
+    return { ...f, id };
+  });
+}
+
 const withType = (f: Draft, type: FieldType, collections: Collection[]): Draft => {
   const base = { id: f.id, label: f.label, ...(f.required && { required: true }) };
   if (type === 'select') return { ...base, type, options: [{ value: 'option-1', label: 'Option 1' }] };
@@ -66,6 +78,8 @@ export function CollectionDialog(props: {
   /** Number of entries with a value, by field id: what a removal would set aside. */
   const [filled, setFilled] = useState<Record<string, number>>({});
   const [entryCount, setEntryCount] = useState(0);
+  /** The field just added, whose name gets the focus. */
+  const [added, setAdded] = useState<string | null>(null);
 
   useEffect(() => {
     dialog.current?.showModal();
@@ -116,7 +130,7 @@ export function CollectionDialog(props: {
       id,
       name: name.trim(),
       singular: singular.trim() || name.trim(),
-      fields,
+      fields: named(fields, saved),
     };
     const parsed = collectionSchema.safeParse(collection);
     if (!parsed.success) return setError(t('collections.structureInvalid'));
@@ -184,6 +198,8 @@ export function CollectionDialog(props: {
                   required
                   maxLength={120}
                   value={f.label}
+                  placeholder={t('collections.newField')}
+                  autoFocus={f.id === added}
                   onChange={(e) => update(i, { ...f, label: e.target.value })}
                 />
                 <select
@@ -247,9 +263,10 @@ export function CollectionDialog(props: {
           size="sm"
           icon={Plus}
           onClick={() => {
-            const label = t('collections.newField');
-            const id = fieldIdOf(label, new Set(fields.map((f) => f.id)));
-            setFields((list) => [...list, { id, label, type: 'text' }]);
+            // A provisional id; a new field gets its id from its name when the structure is saved.
+            const id = fieldIdOf('new', new Set(fields.map((f) => f.id)));
+            setAdded(id);
+            setFields((list) => [...list, { id, label: '', type: 'text' }]);
           }}
         >
           {t('collections.addField')}

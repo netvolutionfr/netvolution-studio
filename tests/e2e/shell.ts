@@ -1402,7 +1402,10 @@ await check('CO-07 : collections, fiches, référence, version précédente', as
   const addField = async (label: string, type?: string) => {
     await dialog.getByRole('button', { name: 'Ajouter un champ' }).click();
     const row = dialog.locator('.collection-field').last();
-    await row.getByLabel('Nom du champ').fill(label);
+    const name = row.getByLabel('Nom du champ');
+    expect((await name.inputValue()) === '', 'nom du nouveau champ vide');
+    expect(await name.evaluate((el) => el === document.activeElement), 'nom du nouveau champ sélectionné');
+    await name.fill(label);
     if (type) await row.getByLabel('Type').selectOption({ label: type });
     return row;
   };
@@ -1414,7 +1417,7 @@ await check('CO-07 : collections, fiches, référence, version précédente', as
   const form = page.locator('.content-form');
   await page.getByRole('button', { name: 'Catégorie : nouvelle fiche' }).click();
   await form.getByLabel('Titre *').fill('Chaises longues');
-  expect((await form.getByLabel('Adresse').inputValue()) === 'chaises-longues', 'adresse proposée');
+  expect((await form.getByLabel('Adresse web').inputValue()) === 'chaises-longues', 'adresse proposée');
   await form.getByLabel('Statut').selectOption('ready');
   await form.getByRole('button', { name: 'Enregistrer' }).click();
   await page.getByRole('cell', { name: 'Chaises longues' }).waitFor({ timeout: 3000 });
