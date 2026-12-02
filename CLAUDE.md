@@ -192,3 +192,17 @@ Sections/templates, reusable instances, advanced composition, declarative and ac
 ## 12. Guiding principle
 
 **First build the smallest studio able to produce a real standalone showcase site.** Preserve the capabilities needed for a future secure editorial CMS and AI assistance, without building an overengineered machine now or locking clients into a Netvolution runtime.
+
+## 13. Agent skills
+
+### Issue tracker
+
+GitHub Issues of `netvolutionfr/netvolution-studio`, through `gh`. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default roles, each label named after its role. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: `GLOSSARY.md` at the root (created when terms get resolved), ADRs in `docs/architecture/adr/`, specifications in `docs/specifications/`. See `docs/agents/domain.md`.
