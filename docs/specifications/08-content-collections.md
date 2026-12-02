@@ -1,0 +1,153 @@
+# Evolution — Content collections (local database)
+
+**Document:** `docs/specifications/08-content-collections.md`
+**Version:** 1.0
+**Depends on:** `00-foundations.md` (§3.3 CMS independence, §3.4 content separate from the composition, §3.5 static publishing), `02-site-builder.md` (SB-06 media, SB-10 export, SB-11 checks, SB-12 archive), ADR-0008 (per-project persistence), ADR-0020 (rich text)
+**Decision:** [ADR-0032](../architecture/adr/ADR-0032-content-collections.md) (accepted)
+
+## 1. Starting point
+
+- Every page is composed by hand: a blog of 40 articles means 40 pages, each one designed, and a change of layout means 40 changes.
+- Many sites are static but fed by repeated content: articles, products of a catalog, events, team members, testimonials, job offers. The layout is the same; only the data changes.
+- The foundations already separate the composition from editorial content (00-foundations §3.4, CLAUDE §4), without a content store so far.
+
+## 2. Principle
+
+**Collections of entries, stored in a local SQLite database of the project, poured into templates designed in the canvas, and exported as a static site.**
+
+- **The designer defines the structure** (a collection and its fields), **then the templates** (a list, a detail page), **then the content is entered** in forms, not in the canvas.
+- **Static output.** The export turns every published entry into pre-rendered HTML. The public site never queries a database (00-foundations §3.5): a change of content is published by building again.
+- **Reversible.** The exported Astro sources carry the data as readable files with a typed schema (Astro content collections), understandable and editable without Netvolution (CLAUDE §1, §6).
+- **No new dependency for the database.** Node's built-in `node:sqlite` module (Node 26, bundled in the desktop application, present in the Docker image) reads and writes the database. Checked: SQLite 3.53 through `DatabaseSync`, no warning.
+
+## 3. Model
+
+### CO-01 — Collections and fields
+
+A collection has an id, a name, a singular label ("Article"), a slug field, and fields:
+
+| Type | Stored as | Notes |
+|---|---|---|
+| `text` | TEXT | Maximum length optional |
+| `longText` | TEXT | Paragraphs, no formatting |
+| `richText` | TEXT (JSON) | The rich text model of ADR-0020, validated like a component's |
+| `number` | REAL | Minimum, maximum, decimals |
+| `boolean` | INTEGER | |
+| `date`, `dateTime` | TEXT (ISO 8601) | |
+| `image`, `file` | TEXT | Id of an asset of the media library (SB-06), never a path |
+| `link` | TEXT (JSON) | The link model of the site (page, URL, e-mail, phone) |
+| `select` | TEXT | One value among the options declared |
+| `reference` | TEXT | Id of **one** entry of another collection (a product's category, an article's author) |
+
+- Every field has a stable id, a label, `required`, and an optional help text. The id never changes: renaming a field only changes its label.
+- Every entry has system fields: `id`, `slug`, `status` (`draft` or `published`), `createdAt`, `updatedAt`. No scheduled publishing in this version (§10, D5).
+
+### CO-02 — Storage
+
+- **Definitions in the site model.** The collections and their fields are part of the site (`site.collections`, validated by `loadSite`, versioned with `schemaVersion`): the templates refer to them, and the checks need them.
+- **Entries in `content.sqlite`**, in the project folder (ADR-0008), one table per collection, one column per field, named after the field ids (never after labels typed by the user). Foreign keys for references; unique slug per collection.
+- **Schema changes** are applied to the database as migrations in one transaction: adding a field adds a column; removing a field asks for a confirmation that names the number of filled values, then drops the column; changing a field's type is refused (§10, D6): the designer adds a new field and removes the old one.
+- **WAL mode** and one writer (the Studio server); the database is never served as a file.
+- **Archive (SB-12)** and duplication of a project carry `content.sqlite`. Site templates (CS-02) carry the collections and optionally sample entries.
+- **Undo:** entering content is not part of the canvas history (ADR-0003). Each entry keeps its previous version, restorable in one click (§10, D7).
+
+## 4. Templates
+
+### CO-03 — Bindings
+
+- A property of a node can be **bound to a field** instead of holding a value: `bindings?: { [prop]: { field, format? } }` on the node, next to `props` (the value in `props` stays as the placeholder shown when the field is empty).
+- A binding is allowed only between compatible types: text field → text of a Heading, Text or Button label; rich text → Text; image → Image; link → Button or link target; date → text with a format (in the site language); number → text with a format.
+- In the inspector, a bound property shows the field name and a button to unbind it. Styles are never bound.
+- A node with bindings is valid only inside a context that provides an entry (CO-04, CO-05): `loadSite` and the checks refuse the others.
+
+### CO-04 — Collection list
+
+A new container component, `collection-list`:
+
+- **Source:** a collection; **filter** (field, operator, value: equals, contains, before/after a date, reference to the current entry); **sort** (one or two fields); **limit**; **pagination** (page size, numbered pages `…/page/2/`).
+- **Its child is the item template**, designed like any container (a card: image, heading, date, excerpt, "Read more" button), bound to the entry's fields; it is repeated for every entry.
+- **Empty state:** a second child, shown when no entry matches.
+- Layout of the repetition: the list is a Flex or Grid container (presets), so the responsive behavior is the designer's as usual.
+
+### CO-05 — Detail pages
+
+- A page can be the **template of a collection**: its URL contains the entry's slug (`blog/{slug}`), one page is generated per published entry.
+- Its nodes are bound to the fields of the current entry; a collection list inside it can filter on the current entry (other articles by the same author, related products).
+- **SEO of the generated pages:** title, description and image come from fields chosen by the designer (SB-08); the sitemap lists every generated page.
+- A link to an entry (`link` of kind `entry`) is resolved to the URL of its detail page; a link to a deleted or draft entry is reported by the checks.
+
+### CO-06 — Preview in the canvas
+
+- The canvas renders the templates with **real entries**, read by the server: the list shows the first entries, the detail page shows the entry chosen in a selector of the document bar.
+- Without entries, the placeholders of the bindings are shown.
+- Fidelity (CLAUDE §6): the canvas and the export render the same entries with the same views; the fidelity bench gets a page with a list and a detail page.
+
+## 5. Entering content
+
+### CO-07 — Data interface
+
+- A **Content** space next to the pages: the collections, each one as a table (columns chosen, search, sort, filter by status), and a form per entry generated from the fields (rich text with the same toolbar as ED-B, picture from the media library, date picker, reference picker).
+- Save per entry, with validation of the fields (required, types, unique slug) on the server.
+- **Collection editor** (designer): add, reorder, rename, remove fields; impact of a removal shown before confirmation.
+- Everything through `t()` in both catalogs; user guide chapter "Blog, catalog, events: content collections" in both languages, with screenshots.
+
+### CO-08 — AI assistance
+
+The editorial assistant (CS-08) can propose an entry or rewrite a field, through typed commands on the entries, previewed and approved by the user like the others (CLAUDE §8). Optional in the first batches.
+
+## 6. Export
+
+### CO-09 — Astro sources and static build
+
+- The data of the published entries is written to `src/content/<collection>.json`, with `src/content.config.ts` declaring each collection with Astro's `file()` loader and its schema (zod): typed, readable, editable without the Studio.
+- Lists are generated from the content collection (`getCollection`, filter, sort, `paginate()`); detail pages are `src/pages/<path>/[slug].astro` with `getStaticPaths`.
+- Drafts are left out at export time.
+- Media referenced by entries are exported like the others (SB-10), with their variants.
+- The README of the export explains where the data is and how to add an entry by hand.
+- **A copy of the database** goes with the sources, `data/content.sqlite` (§10, D8): the published entries only (no draft, no previous version), for reuse in other tools. It is outside `public/`, so never part of the static build, the ZIP or a publishing.
+
+### CO-10 — Checks (SB-11)
+
+Errors: required field empty in a published entry, reference to a missing entry, slug conflicting with a page, binding to a removed field or of an incompatible type. Warnings: picture without alternative text, collection without detail page whose entries are linked, list whose filter matches nothing.
+
+## 7. Security and performance
+
+- Every value is validated against its field on input and before export; texts are escaped by the views, rich text goes through the ADR-0020 model, never as HTML.
+- SQL only through prepared statements; table and column names come from validated ids, never from labels.
+- Image and file fields hold asset ids (no path); the database file is never served.
+- **Volumes: hundreds of entries** per collection (§10, D9). Limits checked by `loadSite` and the server: 20 collections, 50 fields per collection, 2 000 entries per collection; build time of 500 entries with pictures measured in the desktop application and stated in the guide.
+
+## 8. Development plan
+
+| Batch | Content |
+|---|---|
+| CO-A | Collection model in the site, `content.sqlite` with migrations, server API of the entries, tests |
+| CO-B | Content space: collection editor, table, entry form |
+| CO-C | Bindings and the `collection-list` component in the canvas, with real entries |
+| CO-D | Detail pages, links to entries, SEO and sitemap of the generated pages |
+| CO-E | Astro export (content collections, pagination), checks, fidelity bench, demonstration, guide |
+
+## 9. Out of scope
+
+- A database queried by the public site; dynamic search, comments, forms writing into the database.
+- Automatic rebuild and publishing when content changes, or at the date of a scheduled entry.
+- Connection to an external CMS or database (MySQL, PostgreSQL, Airtable, Notion…): the storage is local; external adapters stay possible later (00-foundations §3.3).
+- Multi-language entries (one site language, as today).
+- Import of a WordPress blog (CLAUDE §1).
+- Planned later: CSV import and export of a collection, RSS feed of a collection, several references per field (tags), scheduled publishing, type changes of a field.
+
+## 10. Decisions (12/02/2026)
+
+Settled on 12/02/2026:
+
+1. **First use case: a catalog** (products with picture, price, category, description; a list page with pagination and filter by category, a detail page). It is the demonstration of CO-E.
+2. **CSV import and export:** later, planned (a catalog is often kept in a spreadsheet); the field types and the validation of CO-01 must allow it.
+3. **RSS feed:** later.
+
+4. **References:** a single reference per field in this version (one category per product); several references (tags) later.
+5. **Scheduled publishing:** not now.
+6. **Type changes of a field:** never in this version; safe conversions possibly later.
+7. **History of an entry:** the previous version only.
+8. **Data in the export:** the JSON of the content collections, and a copy of `content.sqlite` with the published entries.
+9. **Volumes:** hundreds of entries; thousands are not the target of this kind of site.
+10. **Editor mode:** the editor enters content (07-editor-mode.md, EM-05); the structure of the collections is reserved to Creator mode.
