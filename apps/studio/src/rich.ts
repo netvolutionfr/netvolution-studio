@@ -16,21 +16,32 @@ export const toParagraphs = (value: RichValue | undefined): Inline[][] =>
         ? (value as Inline[][])
         : [value as Inline[]];
 
-/** Page and media links live in the editable DOM as `ns-page:<id>` / `ns-asset:<id>` hrefs (never published). */
+/**
+ * Page, media and entry links live in the editable DOM as `ns-page:<id>`, `ns-asset:<id>` and
+ * `ns-entry:<collection>/<id>` hrefs (never published).
+ */
 const PAGE_HREF = 'ns-page:';
 const ASSET_HREF = 'ns-asset:';
+const ENTRY_HREF = 'ns-entry:';
 export const toHref = (link: SiteLink) =>
   link.kind === 'url'
     ? link.href
     : link.kind === 'page'
       ? `${PAGE_HREF}${link.pageId}`
-      : `${ASSET_HREF}${link.assetId}`;
-const fromHref = (href: string): SiteLink =>
-  href.startsWith(PAGE_HREF)
+      : link.kind === 'entry'
+        ? `${ENTRY_HREF}${link.collection}/${link.entryId}`
+        : `${ASSET_HREF}${link.assetId}`;
+const fromHref = (href: string): SiteLink => {
+  if (href.startsWith(ENTRY_HREF)) {
+    const [collection = '', entryId = ''] = href.slice(ENTRY_HREF.length).split('/');
+    return { kind: 'entry', collection, entryId };
+  }
+  return href.startsWith(PAGE_HREF)
     ? { kind: 'page', pageId: href.slice(PAGE_HREF.length) }
     : href.startsWith(ASSET_HREF)
       ? { kind: 'asset', assetId: href.slice(ASSET_HREF.length) }
       : { kind: 'url', href };
+};
 
 /** `rgb(…)` (what the browser writes) or `#rgb` → `#rrggbb`; null when not a plain color. */
 function toHex(css: string): string | null {

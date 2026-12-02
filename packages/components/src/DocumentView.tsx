@@ -16,7 +16,7 @@ function NodeView({ ctx, id, scope }: { ctx: RenderContext; id: string; scope?: 
   // A collection list repeats its item template, each one with its entry (CO-04).
   const children =
     node.type === 'collection-list'
-      ? listItems(ctx.site, node, ctx.entries)
+      ? listItems(ctx.site, node, ctx.entries, ctx.entry)
       : node.children.map((c) => ({ key: c, id: c, scope }));
   return (
     <Component className={nodeClassName(node)} props={viewProps(ctx, node, registry, scope)}>
@@ -29,5 +29,9 @@ function NodeView({ ctx, id, scope }: { ctx: RenderContext; id: string; scope?: 
 
 /** Canvas renderer of one page. Must produce the same DOM as the exported page (see tests/fidelity). */
 export function DocumentView(ctx: RenderContext) {
-  return pageRoots(ctx.site, ctx.pageId).map((id) => <NodeView key={id} ctx={ctx} id={id} />);
+  // The entry of a detail page feeds the page's own nodes, not the shared header and footer.
+  const root = ctx.site.pages.find((p) => p.id === ctx.pageId)?.rootId;
+  return pageRoots(ctx.site, ctx.pageId).map((id) => (
+    <NodeView key={id} ctx={ctx} id={id} scope={id === root ? ctx.entry : undefined} />
+  ));
 }

@@ -149,6 +149,7 @@ function checkValue(site: Site, field: Field, value: unknown): { value: EntryVal
       const link = parsed.data;
       if (link.kind === 'page' && !site.pages.some((p) => p.id === link.pageId)) return msg('entries.link');
       if (link.kind === 'asset' && !site.assets[link.assetId]) return msg('entries.link');
+      if (link.kind === 'entry' && !collectionById(site, link.collection)) return msg('entries.link');
       return { value: link };
     }
     case 'select':

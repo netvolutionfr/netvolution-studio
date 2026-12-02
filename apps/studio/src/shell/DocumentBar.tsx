@@ -1,4 +1,4 @@
-import { serializeSite, t } from '@ns/core';
+import { collectionById, serializeSite, t } from '@ns/core';
 import {
   Archive,
   ArrowLeft,
@@ -16,7 +16,9 @@ import {
 import { useEffect, useState } from 'react';
 import { Button, IconButton, Menu, Tip } from '../ui/index.ts';
 import { archiveUrl, getProject, publishAvailable, saveAsTemplate } from './api.ts';
+import { entryTitle } from './ContentSpace.tsx';
 import { ExportDialog } from './ExportDialog.tsx';
+import { setShownEntry, useEntries, useShownEntry } from './entries.ts';
 import { PublishDialog } from './PublishDialog.tsx';
 import { save, setSession, useSession } from './persistence.ts';
 import { useEditor, useStore } from './store.ts';
@@ -87,6 +89,7 @@ export function DocumentBar() {
       >
         {status}
       </span>
+      <EntryPicker />
       <Tip content={t('documentBar.save')} shortcut="⌘S">
         <Button
           variant="primary"
@@ -160,5 +163,34 @@ export function DocumentBar() {
         )}
       </div>
     </>
+  );
+}
+
+/** On a detail page (CO-06): the ready entry the canvas shows, the first one by default. */
+function EntryPicker() {
+  const doc = useEditor((s) => s.doc);
+  const pageId = useEditor((s) => s.pageId);
+  const saved = useEditor((s) => s.savedDoc.collections);
+  const entries = useEntries(doc.id, saved);
+  const shown = useShownEntry(pageId);
+  const detail = doc.pages.find((p) => p.id === pageId)?.detail;
+  const collection = detail && collectionById(doc, detail.collection);
+  if (!collection) return null;
+  const ready = (entries[collection.id] ?? []).filter((e) => e.status === 'ready');
+  if (!ready.length) return <span className="entry-picker hint">{t('detail.noEntry')}</span>;
+  return (
+    <select
+      className="entry-picker"
+      aria-label={t('detail.entry')}
+      title={t('detail.entry')}
+      value={ready.some((e) => e.id === shown) ? shown : ready[0]?.id}
+      onChange={(e) => setShownEntry(pageId, e.target.value)}
+    >
+      {ready.map((e) => (
+        <option key={e.id} value={e.id}>
+          {entryTitle(collection, e.values, e.slug)}
+        </option>
+      ))}
+    </select>
   );
 }

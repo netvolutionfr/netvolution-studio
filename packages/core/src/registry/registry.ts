@@ -108,6 +108,8 @@ export type RenderContext = {
   basePath?: string | undefined;
   /** Entries shown by collection lists, by collection id (CO-06); none: the placeholders. */
   entries?: Readonly<Record<string, readonly Entry[]>> | undefined;
+  /** The entry shown by a detail page (CO-05): the scope of the page's own nodes. */
+  entry?: EntryScope | undefined;
 };
 
 export { MEDIA_PATH } from '../document/links.ts';

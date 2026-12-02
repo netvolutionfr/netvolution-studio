@@ -10,7 +10,7 @@ export function navItems(list: readonly MenuItem[], ctx: RenderContext): NavItem
     const current = item.link.kind === 'page' && item.link.pageId === ctx.pageId;
     return {
       label: item.label,
-      href: linkHref(item.link, ctx.site, ctx.basePath, ctx.mediaBase),
+      href: linkHref(item.link, ctx.site, ctx.basePath, ctx.mediaBase, ctx.entries),
       current,
       active: current || children.some((c) => c.current),
       children,

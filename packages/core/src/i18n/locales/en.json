@@ -644,7 +644,9 @@
     "home": "Home",
     "thisPage": " (this page)",
     "file": "File to download",
-    "address": "Address"
+    "address": "Address",
+    "entry": "Entry: {{name}}",
+    "draft": " (draft)"
   },
   "menuField": {
     "none": "— (create a menu in the Menus panel)"
@@ -987,8 +989,11 @@
     "fieldRange": "Field “{{id}}”: minimum above the maximum",
     "duplicateOption": "Field “{{id}}”: the same option twice",
     "bindingProp": "The property “{{prop}}” of a {{type}} cannot be bound to a field.",
-    "bindingOutside": "An element bound to a field must be inside a collection list.",
-    "listChildren": "A collection list holds an item template and, optionally, an empty state: two elements at most."
+    "bindingOutside": "An element bound to a field must be inside a collection list or on a detail page.",
+    "listChildren": "A collection list holds an item template and, optionally, an empty state: two elements at most.",
+    "duplicateDetail": "The collection “{{name}}” already has a detail page.",
+    "detailHome": "The home page cannot be a detail page.",
+    "missingField": "Reference to a missing field: {{id}}"
   },
   "css": {
     "escapedName": "Escape not allowed in a name",
@@ -1055,7 +1060,11 @@
     "formNoAction": "{{name}}: missing sending address",
     "formNoField": "{{name}}: no fields",
     "formDuplicateName": "{{name}}: several fields named {{names}}",
-    "formNoConsent": "{{name}}: an email address is requested without a required consent checkbox"
+    "formNoConsent": "{{name}}: an email address is requested without a required consent checkbox",
+    "entryLinkMissing": "{{where}}: link to a deleted entry",
+    "entryLinkNoDetail": "{{where}}: link to an entry of “{{name}}”, a collection without a published detail page (the link leads nowhere)",
+    "entryLinkDraft": "{{where}}: link to the draft entry “{{slug}}” (the link leads nowhere until it is ready)",
+    "entrySlugConflict": "The address {{path}} is both a page and the page of an entry"
   },
   "errors": {
     "missingNode": "Node does not exist: {{id}}",
@@ -1105,7 +1114,8 @@
     "collectionsLimit": "{{max}} collections at most",
     "missingCollection": "Collection not found: {{id}}",
     "collectionUsed": "Used by the collection {{names}}: remove its reference field first",
-    "collectionInList": "This collection is shown by a collection list: remove the list or choose another collection first."
+    "collectionInList": "This collection is shown by a collection list: remove the list or choose another collection first.",
+    "collectionDetail": "The page “{{title}}” is the detail page of this collection: make it an ordinary page first."
   },
   "notices": {
     "instancesUpdated_one": "{{count}} instance updated",
@@ -1531,7 +1541,9 @@
         "equals": "Is",
         "contains": "Contains",
         "before": "Before / less than",
-        "after": "After / more than"
+        "after": "After / more than",
+        "sameAs": "Same as the entry shown",
+        "refersTo": "Refers to the entry shown"
       }
     }
   },
@@ -1795,5 +1807,19 @@
     "createdAt": "Creation",
     "yes": "Yes",
     "no": "No"
+  },
+  "detail": {
+    "title": "Detail page",
+    "collection": "Detail page of the collection",
+    "none": "None (ordinary page)",
+    "done": "Detail page",
+    "hint": "One page per ready entry, at ",
+    "seoTitle": "Search title (field)",
+    "seoDescription": "Search description (field)",
+    "seoImage": "Sharing image (field)",
+    "default": "Default: {{field}}",
+    "noField": "None",
+    "entry": "Entry shown",
+    "noEntry": "No ready entry: placeholders shown"
   }
 }

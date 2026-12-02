@@ -17,9 +17,9 @@ export const button = defineComponent({
     style: { base: { alignSelf: 'start' } },
   },
   // Page link → href of the page's current slug.
-  resolve: (props, { site, basePath, mediaBase }) => ({
+  resolve: (props, { site, basePath, mediaBase, entries }) => ({
     label: props.label,
-    href: linkHref(props.link, site, basePath, mediaBase),
+    href: linkHref(props.link, site, basePath, mediaBase, entries),
     variant: props.variant,
   }),
   children: 'none',

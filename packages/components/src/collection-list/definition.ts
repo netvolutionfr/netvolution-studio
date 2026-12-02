@@ -17,7 +17,7 @@ export const collectionList = defineComponent({
     sortDir: z.enum(['asc', 'desc']),
     limit: z.number().int().min(1).max(100),
     filterField: z.string().max(40),
-    filterOp: z.enum(['equals', 'contains', 'before', 'after']),
+    filterOp: z.enum(['equals', 'contains', 'before', 'after', 'sameAs', 'refersTo']),
     filterValue: z.string().max(200),
   }),
   defaults: {
@@ -67,6 +67,9 @@ export const collectionList = defineComponent({
         { value: 'contains', label: t('components.collectionList.options.contains') },
         { value: 'before', label: t('components.collectionList.options.before') },
         { value: 'after', label: t('components.collectionList.options.after') },
+        // On a detail page (CO-05): compared with the entry shown, which is left out.
+        { value: 'sameAs', label: t('components.collectionList.options.sameAs') },
+        { value: 'refersTo', label: t('components.collectionList.options.refersTo') },
       ],
     },
     {

@@ -8,6 +8,7 @@ import {
   pageRoots,
   type Registry,
   type RenderContext,
+  renderedPages,
   type Site,
   subtree,
 } from '@ns/core';
@@ -94,6 +95,9 @@ export async function mediaFiles(
     ...assetLinkTargets(doc.menus ?? []),
     ...doc.pages.flatMap((p) => (p.publish && p.seo?.image ? [p.seo.image] : [])),
   ]);
+  // Sharing images of the entries' detail pages (CO-05), served as is like the pages' own.
+  for (const { page } of renderedPages(doc, entries))
+    if (page.detail && page.seo?.image) linked.add(page.seo.image);
   // Pictures and files of the entries (CO-04), placed like the nodes' own media.
   for (const c of doc.collections ?? [])
     for (const e of entries[c.id] ?? []) {
@@ -144,8 +148,8 @@ export async function exportProject(
     ...(await templateFiles()),
     ...generatePageFiles(doc, registry, await readViews(doc), options.entries),
     ...(await mediaFiles(doc, registry, options.mediaDirs ?? [], options.entries)),
-    ...siteFiles(doc),
-    'README.md': readme(doc),
+    ...siteFiles(doc, options.entries),
+    'README.md': readme(doc, options.entries),
   };
   await writeFiles(outDir, files);
   return Object.keys(files).sort();
