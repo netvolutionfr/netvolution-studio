@@ -3,7 +3,7 @@
 **Document:** `docs/specifications/08-content-collections.md`
 **Version:** 1.0
 **Depends on:** `00-foundations.md` (§3.3 CMS independence, §3.4 content separate from the composition, §3.5 static publishing), `02-site-builder.md` (SB-06 media, SB-10 export, SB-11 checks, SB-12 archive), ADR-0008 (per-project persistence), ADR-0020 (rich text)
-**Decision:** [ADR-0032](../architecture/adr/ADR-0032-content-collections.md) (accepted) · **Batch CO-A delivered**
+**Decision:** [ADR-0032](../architecture/adr/ADR-0032-content-collections.md) (accepted) · **Batches CO-A and CO-B delivered**
 
 ## 1. Starting point
 
@@ -87,7 +87,8 @@ A new container component, `collection-list`:
 ### CO-07 — Data interface
 
 - A **Content** space next to the pages: the collections, each one as a table (columns chosen, search, sort, filter by status), and a form per entry generated from the fields (rich text with the same toolbar as ED-B, picture from the media library, date picker, reference picker).
-- Save per entry, with validation of the fields (required, types, unique slug) on the server.
+- Save per entry, with validation of the fields (required, types, unique slug) in the form and again on the server.
+- **Delivered (CO-B):** a *Content* button of the toolbar replaces the canvas with this space (the canvas stays loaded). Saving a collection's structure saves the project, so that the server brings the database to it; a media added from an entry form is saved the same way. The type of a saved field is locked in the form. Structure changes are the commands `setCollection` and `removeCollection` (undoable, permission `site`).
 - **Collection editor** (designer): add, reorder, rename, remove fields; impact of a removal shown before confirmation.
 - Everything through `t()` in both catalogs; user guide chapter "Blog, catalog, events: content collections" in both languages, with screenshots.
 

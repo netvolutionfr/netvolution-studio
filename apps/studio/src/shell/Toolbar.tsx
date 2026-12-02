@@ -2,6 +2,7 @@ import { activeBreakpoint, pagePath, t } from '@ns/core';
 import {
   CircleAlert,
   CircleHelp,
+  Database,
   ExternalLink,
   Eye,
   History,
@@ -38,6 +39,8 @@ export function Toolbar(props: {
   onSide: (side: SidePanel) => void;
   theme: 'dark' | 'light';
   onTheme: (t: 'dark' | 'light') => void;
+  content: boolean;
+  onContent: (on: boolean) => void;
 }) {
   const store = useStore();
   const doc = useEditor((s) => s.doc);
@@ -107,6 +110,13 @@ export function Toolbar(props: {
         </span>
       </div>
       <div className="toolbar-end">
+        <IconButton
+          label={t('collections.space')}
+          icon={Database}
+          tooltip={t('collections.spaceTip')}
+          aria-pressed={props.content}
+          onClick={() => props.onContent(!props.content)}
+        />
         <IconButton
           label={t('toolbar.design')}
           icon={Palette}

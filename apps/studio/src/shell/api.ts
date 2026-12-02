@@ -5,6 +5,8 @@ import {
   type Asset,
   type Check,
   type Diagnostic,
+  type Entry,
+  type EntryInput,
   type Message,
   type Site,
   t,
@@ -345,3 +347,23 @@ export const saveExport = async (name: string) =>
 export const revealFile = (path: string) => postJson<unknown>('./api/desktop/reveal', { path });
 /** A private key file chosen in the system dialog; null when cancelled. */
 export const pickKeyFile = async () => (await postJson<{ path: string | null }>('./api/desktop/key')).path;
+
+/** Entries of a content collection (CO-07): saved one by one, outside the site's history. */
+const entries = (projectId: string, collectionId: string, rest = '') =>
+  project(projectId, `/collections/${encodeURIComponent(collectionId)}/entries${rest}`);
+export const listEntries = async (projectId: string, collectionId: string) =>
+  (await (await call(entries(projectId, collectionId))).json()) as Entry[];
+/** Creates (`id` absent) or saves an entry. */
+export const saveEntry = async (projectId: string, collectionId: string, input: EntryInput, id?: string) =>
+  (await (
+    await call(entries(projectId, collectionId, id ? `/${id}` : ''), {
+      method: id ? 'PUT' : 'POST',
+      headers: HEADERS,
+      body: JSON.stringify(input),
+    })
+  ).json()) as Entry;
+export const deleteEntry = async (projectId: string, collectionId: string, id: string) =>
+  void (await call(entries(projectId, collectionId, `/${id}`), { method: 'DELETE', headers: HEADERS }));
+/** Swaps an entry with its previous version. */
+export const restoreEntry = (projectId: string, collectionId: string, id: string) =>
+  postJson<Entry>(entries(projectId, collectionId, `/${id}/restore`));

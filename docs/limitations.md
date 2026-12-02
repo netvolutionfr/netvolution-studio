@@ -47,6 +47,13 @@
 - **Image dimensions** measured by the browser; the server only checks their form.
 - **Closing a tab.** No local draft: the protection is `beforeunload`.
 
+## Content collections (ADR-0032, in progress)
+
+- Batches CO-A and CO-B delivered: collections, entries and their forms. The pages do not show the entries yet (CO-C, CO-D) and the export leaves them out (CO-E); the user guide chapter comes with CO-E.
+- Saving the structure of a collection saves the whole project, as does adding a media from an entry form: the server checks the entries against the saved site. Other unsaved changes of the project are saved with them.
+- Undoing a change of structure after it was saved brings the old definition back in the Studio; a field removed then restored starts empty (its former values are set aside in the database, recoverable by hand).
+- The vocabulary of the glossary (`GLOSSARY.md`) is not applied yet to the pages: the interface still says "Publish (include in the export)" for an *included* page.
+
 ## Languages (ADR-0024)
 
 - **Interface, generated content and export translated.** The Studio, the components, the messages of the core and of the server go through the catalogs of `packages/core/src/i18n/locales/`; the interface opens in the browser's language when it has a catalog, else in English. The content the Studio writes into a site (default text of an element, sections, header and footer, new page, 404 page, accessible texts of the carousel, gallery and marquee) follows the site language (`settings.lang`), English when it has no catalog. The developer files of the export (README, `MEDIA.md`, `redirects/README.md`, comments) are in English.
