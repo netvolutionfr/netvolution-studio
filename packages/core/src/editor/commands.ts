@@ -1,5 +1,11 @@
 import { z } from 'zod';
 import { type Animation, animationSchema } from '../document/animations.ts';
+import {
+  COLLECTIONS_MAX,
+  type Collection,
+  collectionIdSchema,
+  collectionSchema,
+} from '../document/collections.ts';
 import { assetLinkTargets, pageLinkTargets } from '../document/links.ts';
 import {
   type Asset,
@@ -672,6 +678,53 @@ export const setRedirects: Command<{ redirects: Redirect[] }> = {
   },
 };
 
+// ---------- Content collections (CO-07, ADR-0032) ----------
+
+/**
+ * Creates or replaces a collection's definition. The entries follow when the site is saved: the
+ * server refuses a field whose type changed (ADR-0032).
+ */
+export const setCollection: Command<{ collection: Collection }> = {
+  name: 'setCollection',
+  params: z.strictObject({ collection: collectionSchema }),
+  apply(doc, { collection }) {
+    const list = doc.collections ?? [];
+    const exists = list.some((c) => c.id === collection.id);
+    if (!exists && list.length >= COLLECTIONS_MAX)
+      return fail('not-allowed', msg('errors.collectionsLimit', { max: COLLECTIONS_MAX }));
+    return {
+      ok: true,
+      doc: {
+        ...doc,
+        collections: exists
+          ? list.map((c) => (c.id === collection.id ? collection : c))
+          : [...list, collection],
+      },
+    };
+  },
+};
+
+/** Removes a collection; refused while a field of another collection refers to it. */
+export const removeCollection: Command<{ id: string }> = {
+  name: 'removeCollection',
+  params: z.strictObject({ id: collectionIdSchema }),
+  apply(doc, { id }) {
+    const list = doc.collections ?? [];
+    if (!list.some((c) => c.id === id)) return fail('not-found', msg('errors.missingCollection', { id }));
+    const users = list.filter(
+      (c) => c.id !== id && c.fields.some((f) => f.type === 'reference' && f.collection === id),
+    );
+    if (users.length)
+      return fail(
+        'not-allowed',
+        msg('errors.collectionUsed', { names: users.map((c) => c.name).join(', ') }),
+      );
+    const { collections: _, ...rest } = doc;
+    const left = list.filter((c) => c.id !== id);
+    return { ok: true, doc: left.length ? { ...rest, collections: left } : rest };
+  },
+};
+
 // ---------- Shared components (CS-01, CS-03, ADR-0011) ----------
 
 const findSymbol = (doc: Site, id: string) => doc.symbols?.find((sym) => sym.id === id);
@@ -1045,6 +1098,8 @@ export const setNodeClasses: Command<{ id: string; classes: string[] }> = {
 };
 
 export const commands = {
+  setCollection,
+  removeCollection,
   setProjectCss,
   setNodeClasses,
   setAnimations,

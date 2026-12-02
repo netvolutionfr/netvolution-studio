@@ -6,6 +6,8 @@ import { type FormatAction, FormatToolbar } from './RichFormat.tsx';
 
 export type { Inline, RichValue };
 
+const NO_TRANSACTION = { edit: () => {}, end: () => {} };
+
 /**
  * Rich text: bold, italic, color, links and line breaks; with `paragraphs`, several paragraphs
  * (Enter starts a new one, Shift+Enter breaks the line). Uses contentEditable + execCommand.
@@ -17,10 +19,13 @@ export function RichTextField(props: {
   value: RichValue;
   paragraphs?: boolean;
   onChange: (v: Inline[] | Inline[][]) => { ok: boolean };
+  /** Outside the site's history (an entry's form, CO-07): no undo transaction. */
+  standalone?: boolean;
 }) {
   const id = useId();
   const ref = useRef<HTMLDivElement>(null);
-  const tx = useTransaction(props.label);
+  const siteTx = useTransaction(props.label);
+  const tx = props.standalone ? NO_TRANSACTION : siteTx;
   const [invalid, setInvalid] = useState(false);
   const multi = props.paragraphs === true;
   const paragraphs = toParagraphs(props.value);

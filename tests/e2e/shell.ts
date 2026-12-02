@@ -492,8 +492,8 @@ await check('Image : texte alternatif obligatoire, envoi, export avec le média'
     'image chargée',
   );
   await page.getByRole('button', { name: 'Plus d’actions' }).click();
-  await page.getByRole('menuitem', { name: 'Exporter le site (Astro)…' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Exporter le site' });
+  await page.getByRole('menuitem', { name: 'Exporter pour un développeur (sources Astro)…' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Exporter pour un développeur' });
   await dialog.getByText('Contrôles avant export').waitFor({ timeout: 5000 });
   await dialog.getByRole('button', { name: 'Exporter', exact: true }).click();
   await dialog
@@ -1235,8 +1235,8 @@ await check(
     // Export blocked while the address is empty.
     const openExport = async () => {
       await page.getByRole('button', { name: 'Plus d’actions' }).click();
-      await page.getByRole('menuitem', { name: 'Exporter le site (Astro)…' }).click();
-      return page.getByRole('dialog', { name: 'Exporter le site' });
+      await page.getByRole('menuitem', { name: 'Exporter pour un développeur (sources Astro)…' }).click();
+      return page.getByRole('dialog', { name: 'Exporter pour un développeur' });
     };
     let dialog = await openExport();
     await dialog.getByText(/adresse d.envoi manquante/).waitFor({ timeout: 5000 });
@@ -1273,8 +1273,8 @@ await check('SEO, contrôles bloquants avant export, archive du projet (SB-08, S
   await page.locator('.pages .pages-item', { hasText: 'À propos' }).click();
   await page.getByLabel("Publier (inclure dans l'export)").uncheck();
   await page.getByRole('button', { name: 'Plus d’actions' }).click();
-  await page.getByRole('menuitem', { name: 'Exporter le site (Astro)…' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Exporter le site' });
+  await page.getByRole('menuitem', { name: 'Exporter pour un développeur (sources Astro)…' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Exporter pour un développeur' });
   await dialog
     .getByText(/lien vers « À propos », page non publiée/)
     .first()
@@ -1353,8 +1353,8 @@ await check(
       'nom du projet',
     );
     await page.getByRole('button', { name: 'Plus d’actions' }).click();
-    await page.getByRole('menuitem', { name: 'Exporter le site (Astro)…' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Exporter le site' });
+    await page.getByRole('menuitem', { name: 'Exporter pour un développeur (sources Astro)…' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Exporter pour un développeur' });
     await dialog.getByText('Contrôles avant export').waitFor({ timeout: 5000 });
     expect((await dialog.getByText(/erreur\(s\) bloquante/).count()) === 0, 'aucune erreur bloquante');
     await dialog.getByRole('button', { name: 'Exporter', exact: true }).click();
@@ -1390,8 +1390,90 @@ await check(
   },
 );
 
+await check('CO-07 : collections, fiches, référence, version précédente', async () => {
+  await page.getByRole('button', { name: 'Contenu' }).click();
+  expect(await page.locator('.canvas-area').isHidden(), 'canevas masqué');
+  const dialog = page.getByRole('dialog');
+  const newCollection = async (name: string, singular: string) => {
+    await page.getByRole('button', { name: 'Nouvelle collection' }).first().click();
+    await dialog.getByLabel('Nom', { exact: true }).fill(name);
+    await dialog.getByLabel('Nom d’une fiche').fill(singular);
+  };
+  const addField = async (label: string, type?: string) => {
+    await dialog.getByRole('button', { name: 'Ajouter un champ' }).click();
+    const row = dialog.locator('.collection-field').last();
+    const name = row.getByLabel('Nom du champ');
+    expect((await name.inputValue()) === '', 'nom du nouveau champ vide');
+    expect(await name.evaluate((el) => el === document.activeElement), 'nom du nouveau champ sélectionné');
+    await name.fill(label);
+    if (type) await row.getByLabel('Type').selectOption({ label: type });
+    return row;
+  };
+
+  await newCollection('Catégories', 'Catégorie');
+  await (await addField('Titre')).getByLabel('Obligatoire').check();
+  await dialog.getByRole('button', { name: 'Enregistrer' }).click();
+  await dialog.waitFor({ state: 'hidden' });
+  const form = page.locator('.content-form');
+  await page.getByRole('button', { name: 'Catégorie : nouvelle fiche' }).click();
+  await form.getByLabel('Titre *').fill('Chaises longues');
+  expect((await form.getByLabel('Slug').inputValue()) === 'chaises-longues', 'adresse proposée');
+  await form.getByLabel('Statut').selectOption('ready');
+  await form.getByRole('button', { name: 'Enregistrer' }).click();
+  await page.getByRole('cell', { name: 'Chaises longues' }).waitFor({ timeout: 3000 });
+  // A second entry gets its slug from its title too.
+  await page.getByRole('button', { name: 'Catégorie : nouvelle fiche' }).click();
+  await form.getByLabel('Titre *').fill('Parasols');
+  await eventually(() => form.getByLabel('Slug').inputValue(), 'parasols', 'slug de la deuxième fiche');
+  await form.getByRole('button', { name: 'Enregistrer' }).click();
+  await page.getByRole('cell', { name: 'Parasols' }).waitFor({ timeout: 3000 });
+  // A saved entry keeps its slug; Proposer computes it again from the title.
+  await form.getByLabel('Titre *').fill('Parasols et ombrelles');
+  expect((await form.getByLabel('Slug').inputValue()) === 'parasols', 'slug conservé');
+  await form.getByRole('button', { name: 'Proposer' }).click();
+  expect((await form.getByLabel('Slug').inputValue()) === 'parasols-et-ombrelles', 'slug proposé');
+  await form.getByRole('button', { name: 'Fermer' }).click();
+
+  await newCollection('Produits', 'Produit');
+  await addField('Titre');
+  await addField('Prix', 'Nombre');
+  const ref = await addField('Catégorie', 'Fiche d’une autre collection');
+  expect((await ref.getByLabel('Fiche de').inputValue()) === 'categories', 'référence proposée');
+  await dialog.getByRole('button', { name: 'Enregistrer' }).click();
+  await dialog.waitFor({ state: 'hidden' });
+  await page.getByRole('button', { name: 'Produit : nouvelle fiche' }).click();
+  await form.getByLabel('Titre').fill('Transat bleu');
+  await form.getByLabel('Prix').fill('120');
+  await form.getByLabel('Catégorie').selectOption({ label: 'Chaises longues' });
+  await form.getByRole('button', { name: 'Enregistrer' }).click();
+  await form.getByRole('button', { name: 'Restaurer la version précédente' }).waitFor({ state: 'detached' });
+  await form.getByLabel('Prix').fill('99');
+  await form.getByRole('button', { name: 'Enregistrer' }).click();
+  await form.getByRole('button', { name: 'Restaurer la version précédente' }).click();
+  await eventually(() => form.getByLabel('Prix').inputValue(), '120', 'version précédente restaurée');
+
+  // Le type d’un champ enregistré est figé.
+  await page.getByRole('button', { name: 'Structure' }).click();
+  expect(await dialog.locator('.collection-field').nth(1).getByLabel('Type').isDisabled(), 'type figé');
+  await dialog.getByRole('button', { name: 'Annuler' }).click();
+
+  // Une catégorie utilisée par un produit ne se supprime pas.
+  await page.getByRole('button', { name: 'Catégories' }).click();
+  await page.getByRole('button', { name: 'Chaises longues' }).click();
+  await form.getByRole('button', { name: 'Supprimer' }).click();
+  const alert = form.getByRole('alert');
+  await alert.waitFor({ timeout: 2000 });
+  expect(
+    ((await alert.textContent()) ?? '').includes('Utilisée par 1 autre fiche'),
+    `refus : ${await alert.textContent()}`,
+  );
+
+  await page.getByRole('button', { name: 'Contenu' }).click();
+  await page.locator('.canvas-area').waitFor();
+});
+
 await check('Aucune erreur dans la console (hors échecs réseau provoqués par les tests)', async () => {
-  const expected = /ERR_FAILED|status of 412|status of 415|status of 422/;
+  const expected = /ERR_FAILED|status of 409|status of 412|status of 415|status of 422/;
   const unexpected = errors.filter((e) => !expected.test(e));
   expect(unexpected.length === 0, unexpected.join(' | '));
 });

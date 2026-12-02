@@ -2,6 +2,7 @@ import { type Rect, t } from '@ns/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Assistant } from './Assistant.tsx';
 import { Canvas } from './Canvas.tsx';
+import { ContentSpace } from './ContentSpace.tsx';
 import { DesignSystem } from './DesignSystem.tsx';
 import type { DragState } from './drag.ts';
 import { Inspector } from './Inspector.tsx';
@@ -52,6 +53,8 @@ export function App() {
   const [panels, setPanels] = useState(loadPanels);
   /** Preview mode (VE-01): the page alone, without panels, overlays or selection. */
   const [preview, setPreview] = useState(false);
+  /** Content space (CO-07): the collections and their entries, in place of the canvas. */
+  const [content, setContent] = useState(false);
   /** Site-wide panels replace the inspector, so their edits stay visible in the canvas. */
   const [side, setSide] = useState<SidePanel>('inspector');
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
@@ -125,13 +128,16 @@ export function App() {
         onSide={setSide}
         theme={theme}
         onTheme={setTheme}
+        content={content}
+        onContent={setContent}
       />
-      <div className="left" hidden={preview}>
+      {content && <ContentSpace />}
+      <div className="left" hidden={preview || content}>
         <PagesPanel />
         <Library {...dragEnv} />
         <Tree onHover={setHover} drag={dragEnv} />
       </div>
-      {!preview && (
+      {!preview && !content && (
         <Splitter
           label={t('app.leftPanelWidth')}
           value={panels.left}
@@ -142,6 +148,7 @@ export function App() {
         />
       )}
       <Canvas
+        hidden={content}
         width={width}
         hover={drag ? null : hover}
         onHover={setHover}
@@ -153,7 +160,7 @@ export function App() {
         dragging={drag?.item.nodeId ?? null}
         dragPoint={drag ? { x: drag.x, y: drag.y } : null}
       />
-      {!preview && (
+      {!preview && !content && (
         <Splitter
           label={t('app.inspectorWidth')}
           value={panels.right}
@@ -164,6 +171,7 @@ export function App() {
         />
       )}
       {!preview &&
+        !content &&
         (side === 'inspector' ? (
           <Inspector width={width} />
         ) : (

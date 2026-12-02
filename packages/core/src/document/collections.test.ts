@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { createEditorStore } from '../editor/store.ts';
 import { sampleDoc, testRegistry } from '../test-registry.ts';
 import { type Collection, checkEntry } from './collections.ts';
 import { loadSite } from './load.ts';
@@ -104,5 +105,22 @@ describe('collections in the site', () => {
       'diagnostics.duplicateField',
       'diagnostics.missingCollection',
     ]);
+  });
+});
+
+describe('collection commands', () => {
+  it('adds, replaces and removes collections, never one still referenced', () => {
+    const s = createEditorStore(sampleDoc(), testRegistry);
+    // A reference needs its collection first: the site is validated after every command.
+    expect(s.dispatch('setCollection', { collection: products }).ok).toBe(false);
+    expect(s.dispatch('setCollection', { collection: categories }).ok).toBe(true);
+    expect(s.dispatch('setCollection', { collection: products }).ok).toBe(true);
+    expect(s.dispatch('setCollection', { collection: { ...categories, name: 'Kinds' } }).ok).toBe(true);
+    expect(s.getState().doc.collections?.map((c) => c.name)).toEqual(['Kinds', 'Products']);
+    const used = s.dispatch('removeCollection', { id: 'categories' });
+    expect(!used.ok && used.error.message.key).toBe('errors.collectionUsed');
+    expect(s.dispatch('removeCollection', { id: 'products' }).ok).toBe(true);
+    expect(s.dispatch('removeCollection', { id: 'categories' }).ok).toBe(true);
+    expect(s.getState().doc.collections).toBeUndefined();
   });
 });

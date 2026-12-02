@@ -26,6 +26,8 @@ import { useEditor, useStore } from './store.ts';
 import { nodeLabel } from './Tree.tsx';
 
 export function Canvas(props: {
+  /** Kept mounted (and its frame loaded) while the content space is shown. */
+  hidden?: boolean;
   width: number;
   hover: string | null;
   onHover: (id: string | null) => void;
@@ -357,7 +359,7 @@ export function Canvas(props: {
   const selectedBox = selection ? rects[selection] : undefined;
 
   return (
-    <main className="canvas-area" aria-label={t('canvas.label')} ref={area}>
+    <main className="canvas-area" aria-label={t('canvas.label')} ref={area} hidden={props.hidden}>
       {diagnostics && <p role="alert">{t('canvas.refused', { message: diagnostics })}</p>}
       <p className="visually-hidden" role="status">
         {isEditing ? t('canvas.editingStatus') : ''}

@@ -1581,3 +1581,200 @@ aside.panel {
   gap: var(--space-2);
   min-width: 0;
 }
+
+/* Content space (CO-07): collections, table of entries, entry form; the canvas stays mounted. */
+.canvas-area[hidden] {
+  display: none;
+}
+.content-space {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+}
+.content-space > aside.panel {
+  grid-column: 3;
+  grid-row: 1;
+}
+.content-collections {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-bottom: var(--space-4);
+  border-right: 1px solid var(--border);
+  overflow: auto;
+}
+.content-collections ul {
+  margin: 0;
+  padding: 0 var(--space-2);
+  list-style: none;
+}
+.content-collections > .ui-button {
+  margin: 0 var(--space-3);
+}
+.content-collection {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.content-collection:hover {
+  background: var(--bg-hover);
+}
+.content-collection[aria-current] {
+  background: var(--accent-soft);
+  font-weight: 600;
+}
+.content-main {
+  padding: var(--space-5) var(--space-6);
+  overflow: auto;
+}
+.content-empty {
+  max-width: 520px;
+  padding: var(--space-6);
+}
+.content-header {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  margin-bottom: var(--space-4);
+}
+.content-header h2 {
+  flex: 1;
+  margin: 0;
+  font-size: var(--text-lg);
+}
+.content-filters {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  margin-bottom: var(--space-3);
+}
+.content-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.content-table th,
+.content-table td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+.content-table th {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+.content-table tr[aria-selected="true"] {
+  background: var(--accent-soft);
+}
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.status-badge {
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--bg-hover);
+  font-size: var(--text-sm);
+}
+.status-ready {
+  background: color-mix(in srgb, var(--success) 25%, transparent);
+}
+.content-form {
+  width: 380px;
+  border-left: 1px solid var(--border);
+  overflow: auto;
+}
+.content-form form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: 0 var(--space-4) var(--space-4);
+}
+.content-link,
+.content-media {
+  display: grid;
+  gap: var(--space-2);
+}
+.collection-dialog {
+  width: min(760px, 92vw);
+  max-width: none;
+}
+.collection-dialog form {
+  display: grid;
+  gap: var(--space-3);
+}
+.collection-dialog h3 {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-md);
+}
+.collection-names {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+.collection-fields {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.collection-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 180px auto auto auto auto;
+  gap: var(--space-2);
+  align-items: center;
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+.collection-setting {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: var(--space-3);
+}
+.collection-number {
+  width: 7em;
+}
+.content-form .dialog-actions {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+.content-page {
+  display: grid;
+  gap: var(--space-3);
+  margin: var(--space-2) 0 0;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+.content-page legend {
+  padding: 0 var(--space-2);
+  color: var(--text-muted);
+}
+.content-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-bottom: 1px solid var(--border);
+}
+.content-pick {
+  padding: var(--space-4);
+}

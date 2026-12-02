@@ -16,7 +16,8 @@ export type Effect =
   | 'menus'
   | 'layouts'
   | 'symbols'
-  | 'redirects';
+  | 'redirects'
+  | 'collections';
 
 type Meta = { description: string; permission: Permission; effects: Effect[] };
 
@@ -25,6 +26,17 @@ type Meta = { description: string; permission: Permission; effects: Effect[] };
  * requires and what it changes. Every command is undoable.
  */
 const META: Record<CommandName, Meta> = {
+  setCollection: {
+    description:
+      'Creates or replaces a content collection and its fields (the type of an existing field cannot change).',
+    permission: 'site',
+    effects: ['collections'],
+  },
+  removeCollection: {
+    description: 'Removes a content collection that no other collection refers to.',
+    permission: 'site',
+    effects: ['collections'],
+  },
   updateNodeProps: {
     description: 'Changes content properties of an element (text, link, media…).',
     permission: 'content',
