@@ -27,6 +27,7 @@ Cette table aide à retrouver un réflexe. Les colonnes Tatsu et Elementor donne
 | Médiathèque WordPress | Médiathèque WordPress | **Médiathèque** du projet |
 | Pages WordPress | Pages WordPress | Panneau **Pages** ; l’adresse s’appelle le **slug** |
 | Menus WordPress | Menus WordPress | Panneau **Menus**, affichés par le composant **Navigation** |
+| Types de contenu et champs personnalisés | Types de contenu, Loop Grid, modèle d’article | [**Collections**](11-content.md) de l’espace **Contenu**, **Liste de fiches**, **Page de fiche** |
 | Yoast, Rank Math | Yoast, Rank Math | Inspecteur, quand rien n’est sélectionné : **Référencement et partage** |
 | Typography : Letter Spacing, Text Transform | Typography : Letter Spacing, Transform | Inspecteur, section **Style** : **Espacement des lettres**, **Casse**, **Style** (italique) |
 | Colonne « sticky » | Sticky, Motion Effects > Sticky | Inspecteur, **Position et effets** : position **Collante** |

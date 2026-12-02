@@ -49,7 +49,8 @@
 
 ## Content collections (ADR-0032, in progress)
 
-- Batches CO-A to CO-D and CO-E1 delivered: collections, entries and their forms, collection lists and bindings, detail pages and links to entries, export as Astro content collections with pagination. The demonstration, the fidelity page and the user guide chapter come with CO-E2.
+- Batches CO-A to CO-E delivered: collections, entries and their forms, collection lists and bindings, detail pages and links to entries, export as Astro content collections with pagination; demonstration `npm run demo:catalog`, build time `npm run measure:content`, guide chapter 11.
+- **No visitor search or filter:** lists are fixed when the site is built; a new entry needs a new export (or publishing) of the site.
 - **Export:** the pages read the ready entries from `src/content/` at build time, through `src/lib/content.ts`, a verbatim copy of the Studio's content runtime. An entry added by hand to the JSON gets its page and its place in the lists, but not in the sitemap, which is written at export time, nor an optimized picture unless it uses one already used by an entry (`src/lib/content-media.ts`). Static links to an entry (outside lists and detail pages) are resolved at export time.
 - **Pagination:** one paginated list per ordinary page (not on a detail page, a header, a footer or a component), at `…/page/2/`; the page size is the list's number of entries. The navigation is numbered pages, previous and next, without ellipsis for many pages.
 - Bound values are formatted in the site language (numbers, dates, the label of a choice); a format chosen per binding (`format`) is not offered. A list's filter compares one field with one value, or with the entry of the detail page it is on.

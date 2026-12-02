@@ -1,0 +1,190 @@
+{
+  "categories": [
+    {
+      "id": "ecat0000001",
+      "slug": "assises",
+      "status": "ready",
+      "values": {
+        "title": "Assises",
+        "intro": "Chaises, bancs et transats."
+      },
+      "createdAt": "2026-01-01T09:00:00.000Z",
+      "updatedAt": "2026-01-01T09:00:00.000Z",
+      "hasPrevious": false
+    },
+    {
+      "id": "ecat0000002",
+      "slug": "tables",
+      "status": "ready",
+      "values": {
+        "title": "Tables",
+        "intro": "Tables basses et de jardin."
+      },
+      "createdAt": "2026-01-02T09:00:00.000Z",
+      "updatedAt": "2026-01-02T09:00:00.000Z",
+      "hasPrevious": false
+    }
+  ],
+  "products": [
+    {
+      "id": "eprod000001",
+      "slug": "transat",
+      "status": "ready",
+      "values": {
+        "name": "Transat",
+        "price": 120,
+        "photo": "afixture001",
+        "category": "ecat0000001",
+        "about": [
+          [
+            {
+              "text": "Transat : voir toute la catégorie "
+            },
+            {
+              "text": "Assises",
+              "link": {
+                "kind": "entry",
+                "collection": "categories",
+                "entryId": "ecat0000001"
+              }
+            },
+            {
+              "text": "."
+            }
+          ]
+        ]
+      },
+      "createdAt": "2026-01-11T09:00:00.000Z",
+      "updatedAt": "2026-01-11T09:00:00.000Z",
+      "hasPrevious": false
+    },
+    {
+      "id": "eprod000002",
+      "slug": "table-basse",
+      "status": "ready",
+      "values": {
+        "name": "Table basse",
+        "price": 89.9,
+        "photo": "afixture001",
+        "category": "ecat0000002",
+        "about": [
+          [
+            {
+              "text": "Table basse : voir toute la catégorie "
+            },
+            {
+              "text": "Tables",
+              "link": {
+                "kind": "entry",
+                "collection": "categories",
+                "entryId": "ecat0000002"
+              }
+            },
+            {
+              "text": "."
+            }
+          ]
+        ]
+      },
+      "createdAt": "2026-01-12T09:00:00.000Z",
+      "updatedAt": "2026-01-12T09:00:00.000Z",
+      "hasPrevious": false
+    },
+    {
+      "id": "eprod000003",
+      "slug": "chaise",
+      "status": "ready",
+      "values": {
+        "name": "Chaise",
+        "price": 45,
+        "photo": "afixture001",
+        "category": "ecat0000001",
+        "about": [
+          [
+            {
+              "text": "Chaise : voir toute la catégorie "
+            },
+            {
+              "text": "Assises",
+              "link": {
+                "kind": "entry",
+                "collection": "categories",
+                "entryId": "ecat0000001"
+              }
+            },
+            {
+              "text": "."
+            }
+          ]
+        ]
+      },
+      "createdAt": "2026-01-13T09:00:00.000Z",
+      "updatedAt": "2026-01-13T09:00:00.000Z",
+      "hasPrevious": false
+    },
+    {
+      "id": "eprod000004",
+      "slug": "banc",
+      "status": "ready",
+      "values": {
+        "name": "Banc",
+        "price": null,
+        "photo": "afixture001",
+        "category": "ecat0000001",
+        "about": [
+          [
+            {
+              "text": "Banc : voir toute la catégorie "
+            },
+            {
+              "text": "Assises",
+              "link": {
+                "kind": "entry",
+                "collection": "categories",
+                "entryId": "ecat0000001"
+              }
+            },
+            {
+              "text": "."
+            }
+          ]
+        ]
+      },
+      "createdAt": "2026-01-14T09:00:00.000Z",
+      "updatedAt": "2026-01-14T09:00:00.000Z",
+      "hasPrevious": false
+    },
+    {
+      "id": "eprod000005",
+      "slug": "table-de-jardin",
+      "status": "ready",
+      "values": {
+        "name": "Table de jardin",
+        "price": 249,
+        "photo": "afixture001",
+        "category": "ecat0000002",
+        "about": [
+          [
+            {
+              "text": "Table de jardin : voir toute la catégorie "
+            },
+            {
+              "text": "Tables",
+              "link": {
+                "kind": "entry",
+                "collection": "categories",
+                "entryId": "ecat0000002"
+              }
+            },
+            {
+              "text": "."
+            }
+          ]
+        ]
+      },
+      "createdAt": "2026-01-15T09:00:00.000Z",
+      "updatedAt": "2026-01-15T09:00:00.000Z",
+      "hasPrevious": false
+    }
+  ]
+}

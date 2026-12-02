@@ -1,0 +1,618 @@
+{
+  "schemaVersion": 2,
+  "kind": "ns.site",
+  "id": "catalog",
+  "name": "Catalogue",
+  "settings": {
+    "lang": "fr",
+    "homePageId": "home",
+    "siteUrl": "https://catalogue.example"
+  },
+  "breakpoints": [
+    {
+      "id": "tablet",
+      "label": "Tablette",
+      "maxWidth": 1023
+    },
+    {
+      "id": "mobile",
+      "label": "Mobile",
+      "maxWidth": 767
+    }
+  ],
+  "pages": [
+    {
+      "id": "home",
+      "title": "Catalogue",
+      "slug": "",
+      "rootId": "nroot00001",
+      "publish": true
+    },
+    {
+      "id": "p3f1dziqm",
+      "title": "Produit",
+      "slug": "produits",
+      "rootId": "nqgaf5ed3f6",
+      "publish": true,
+      "detail": {
+        "collection": "products"
+      }
+    },
+    {
+      "id": "pmc2sfyrm",
+      "title": "Catégorie",
+      "slug": "categories",
+      "rootId": "n7vnah47sy2",
+      "publish": true,
+      "detail": {
+        "collection": "categories",
+        "description": "intro"
+      }
+    }
+  ],
+  "nodes": {
+    "nroot00001": {
+      "id": "nroot00001",
+      "type": "container",
+      "name": "Page",
+      "props": {
+        "tag": "main"
+      },
+      "style": {
+        "base": {
+          "paddingTop": {
+            "value": 40,
+            "unit": "px"
+          },
+          "paddingRight": {
+            "value": 24,
+            "unit": "px"
+          },
+          "paddingBottom": {
+            "value": 40,
+            "unit": "px"
+          },
+          "paddingLeft": {
+            "value": 24,
+            "unit": "px"
+          },
+          "marginRight": "auto",
+          "marginLeft": "auto",
+          "maxWidth": {
+            "value": 1120,
+            "unit": "px"
+          },
+          "minHeight": {
+            "value": 200,
+            "unit": "px"
+          }
+        },
+        "mobile": {
+          "paddingRight": {
+            "value": 16,
+            "unit": "px"
+          },
+          "paddingLeft": {
+            "value": 16,
+            "unit": "px"
+          }
+        }
+      },
+      "children": ["na7vzsaal00", "ngt90vondtr", "nr69zhnjwnd"]
+    },
+    "na7vzsaal00": {
+      "id": "na7vzsaal00",
+      "type": "heading",
+      "props": {
+        "level": 1,
+        "text": "Catalogue"
+      },
+      "style": {},
+      "children": []
+    },
+    "ngt90vondtr": {
+      "id": "ngt90vondtr",
+      "type": "heading",
+      "props": {
+        "level": 2,
+        "text": "Nos produits"
+      },
+      "style": {},
+      "children": []
+    },
+    "nr69zhnjwnd": {
+      "id": "nr69zhnjwnd",
+      "type": "collection-list",
+      "props": {
+        "collection": "products",
+        "sortBy": "name",
+        "sortDir": "asc",
+        "limit": 2,
+        "filterField": "",
+        "filterOp": "equals",
+        "filterValue": "",
+        "paginate": true
+      },
+      "style": {
+        "base": {
+          "gap": {
+            "value": 24,
+            "unit": "px"
+          },
+          "columns": 3
+        }
+      },
+      "children": ["nhcq3pnkkaj"]
+    },
+    "nhcq3pnkkaj": {
+      "id": "nhcq3pnkkaj",
+      "type": "stack",
+      "props": {},
+      "style": {
+        "base": {
+          "gap": {
+            "value": 12,
+            "unit": "px"
+          }
+        }
+      },
+      "children": ["n9gxhsxnr89", "n9xnxj1f4ob", "nryo8fqappl"]
+    },
+    "n9gxhsxnr89": {
+      "id": "n9gxhsxnr89",
+      "type": "image",
+      "props": {
+        "assetId": null,
+        "alt": "",
+        "decorative": false,
+        "fit": "cover",
+        "loading": "lazy",
+        "link": null,
+        "caption": ""
+      },
+      "style": {},
+      "children": [],
+      "bindings": {
+        "assetId": {
+          "field": "photo"
+        }
+      }
+    },
+    "n9xnxj1f4ob": {
+      "id": "n9xnxj1f4ob",
+      "type": "heading",
+      "props": {
+        "level": 3,
+        "text": "Nom"
+      },
+      "style": {},
+      "children": [],
+      "bindings": {
+        "text": {
+          "field": "name"
+        }
+      }
+    },
+    "nryo8fqappl": {
+      "id": "nryo8fqappl",
+      "type": "text",
+      "props": {
+        "content": [
+          [
+            {
+              "text": "Prix"
+            }
+          ]
+        ]
+      },
+      "style": {},
+      "children": [],
+      "bindings": {
+        "content": {
+          "field": "price"
+        }
+      }
+    },
+    "nqgaf5ed3f6": {
+      "id": "nqgaf5ed3f6",
+      "type": "container",
+      "props": {
+        "tag": "main"
+      },
+      "style": {},
+      "children": ["n3tc9xlzpri", "n3z9w3gdzuo", "ni45ku0luvm", "nkgsmg7gvtu", "n03f5so7qr9", "nhamivfz32p"]
+    },
+    "n3tc9xlzpri": {
+      "id": "n3tc9xlzpri",
+      "type": "heading",
+      "props": {
+        "level": 1,
+        "text": "Nom"
+      },
+      "style": {},
+      "children": [],
+      "bindings": {
+        "text": {
+          "field": "name"
+        }
+      }
+    },
+    "n3z9w3gdzuo": {
+      "id": "n3z9w3gdzuo",
+      "type": "image",
+      "props": {
+        "assetId": null,
+        "alt": "",
+        "decorative": false,
+        "fit": "cover",
+        "loading": "lazy",
+        "link": null,
+        "caption": ""
+      },
+      "style": {},
+      "children": [],
+      "bindings": {
+        "assetId": {
+          "field": "photo"
+        }
+      }
+    },
+    "ni45ku0luvm": {
+      "id": "ni45ku0luvm",
+      "type": "text",
+      "props": {
+        "content": [
+          [
+            {
+              "text": "Prix"
+            }
+          ]
+        ]
+      },
+      "style": {},
+      "children": [],
+      "bindings": {
+        "content": {
+          "field": "price"
+        }
+      }
+    },
+    "nkgsmg7gvtu": {
+      "id": "nkgsmg7gvtu",
+      "type": "text",
+      "props": {
+        "content": [
+          [
+            {
+              "text": "Description"
+            }
+          ]
+        ]
+      },
+      "style": {},
+      "children": [],
+      "bindings": {
+        "content": {
+          "field": "about"
+        }
+      }
+    },
+    "n03f5so7qr9": {
+      "id": "n03f5so7qr9",
+      "type": "heading",
+      "props": {
+        "level": 2,
+        "text": "Dans la même catégorie"
+      },
+      "style": {},
+      "children": []
+    },
+    "nhamivfz32p": {
+      "id": "nhamivfz32p",
+      "type": "collection-list",
+      "props": {
+        "collection": "products",
+        "sortBy": "name",
+        "sortDir": "asc",
+        "limit": 3,
+        "filterField": "category",
+        "filterOp": "sameAs",
+        "filterValue": "",
+        "paginate": false
+      },
+      "style": {
+        "base": {
+          "gap": {
+            "value": 24,
+            "unit": "px"
+          },
+          "columns": 3
+        }
+      },
+      "children": ["nwrufslh6ys"]
+    },
+    "nwrufslh6ys": {
+      "id": "nwrufslh6ys",
+      "type": "stack",
+      "props": {},
+      "style": {
+        "base": {
+          "gap": {
+            "value": 12,
+            "unit": "px"
+          }
+        }
+      },
+      "children": ["ne71ux6351a", "nvfjwr502t9", "nawzcmnyhjp"]
+    },
+    "ne71ux6351a": {
+      "id": "ne71ux6351a",
+      "type": "image",
+      "props": {
+        "assetId": null,
+        "alt": "",
+        "decorative": false,
+        "fit": "cover",
+        "loading": "lazy",
+        "link": null,
+        "caption": ""
+      },
+      "style": {},
+      "children": [],
+      "bindings": {
+        "assetId": {
+          "field": "photo"
+        }
+      }
+    },
+    "nvfjwr502t9": {
+      "id": "nvfjwr502t9",
+      "type": "heading",
+      "props": {
+        "level": 3,
+        "text": "Nom"
+      },
+      "style": {},
+      "children": [],
+      "bindings": {
+        "text": {
+          "field": "name"
+        }
+      }
+    },
+    "nawzcmnyhjp": {
+      "id": "nawzcmnyhjp",
+      "type": "text",
+      "props": {
+        "content": [
+          [
+            {
+              "text": "Prix"
+            }
+          ]
+        ]
+      },
+      "style": {},
+      "children": [],
+      "bindings": {
+        "content": {
+          "field": "price"
+        }
+      }
+    },
+    "n7vnah47sy2": {
+      "id": "n7vnah47sy2",
+      "type": "container",
+      "props": {
+        "tag": "main"
+      },
+      "style": {},
+      "children": ["n1je3ilr4fz", "ns3mgk5idsh", "nnslgipa958", "n4riydnzqnj"]
+    },
+    "n1je3ilr4fz": {
+      "id": "n1je3ilr4fz",
+      "type": "heading",
+      "props": {
+        "level": 1,
+        "text": "Titre"
+      },
+      "style": {},
+      "children": [],
+      "bindings": {
+        "text": {
+          "field": "title"
+        }
+      }
+    },
+    "ns3mgk5idsh": {
+      "id": "ns3mgk5idsh",
+      "type": "text",
+      "props": {
+        "content": [
+          [
+            {
+              "text": "Présentation"
+            }
+          ]
+        ]
+      },
+      "style": {},
+      "children": [],
+      "bindings": {
+        "content": {
+          "field": "intro"
+        }
+      }
+    },
+    "nnslgipa958": {
+      "id": "nnslgipa958",
+      "type": "heading",
+      "props": {
+        "level": 2,
+        "text": "Produits"
+      },
+      "style": {},
+      "children": []
+    },
+    "n4riydnzqnj": {
+      "id": "n4riydnzqnj",
+      "type": "collection-list",
+      "props": {
+        "collection": "products",
+        "sortBy": "name",
+        "sortDir": "asc",
+        "limit": 12,
+        "filterField": "category",
+        "filterOp": "refersTo",
+        "filterValue": "",
+        "paginate": false
+      },
+      "style": {
+        "base": {
+          "gap": {
+            "value": 24,
+            "unit": "px"
+          },
+          "columns": 3
+        }
+      },
+      "children": ["n3llb2rv6og"]
+    },
+    "n3llb2rv6og": {
+      "id": "n3llb2rv6og",
+      "type": "stack",
+      "props": {},
+      "style": {
+        "base": {
+          "gap": {
+            "value": 12,
+            "unit": "px"
+          }
+        }
+      },
+      "children": ["nv39u0jirvk", "n601cbr2o0o", "n9i2l51ydsh"]
+    },
+    "nv39u0jirvk": {
+      "id": "nv39u0jirvk",
+      "type": "image",
+      "props": {
+        "assetId": null,
+        "alt": "",
+        "decorative": false,
+        "fit": "cover",
+        "loading": "lazy",
+        "link": null,
+        "caption": ""
+      },
+      "style": {},
+      "children": [],
+      "bindings": {
+        "assetId": {
+          "field": "photo"
+        }
+      }
+    },
+    "n601cbr2o0o": {
+      "id": "n601cbr2o0o",
+      "type": "heading",
+      "props": {
+        "level": 3,
+        "text": "Nom"
+      },
+      "style": {},
+      "children": [],
+      "bindings": {
+        "text": {
+          "field": "name"
+        }
+      }
+    },
+    "n9i2l51ydsh": {
+      "id": "n9i2l51ydsh",
+      "type": "text",
+      "props": {
+        "content": [
+          [
+            {
+              "text": "Prix"
+            }
+          ]
+        ]
+      },
+      "style": {},
+      "children": [],
+      "bindings": {
+        "content": {
+          "field": "price"
+        }
+      }
+    }
+  },
+  "assets": {
+    "afixture001": {
+      "id": "afixture001",
+      "file": "afixture001.png",
+      "name": "Dégradé",
+      "kind": "image",
+      "mime": "image/png",
+      "width": 640,
+      "height": 400,
+      "alt": "Dégradé bleu et vert"
+    }
+  },
+  "collections": [
+    {
+      "id": "categories",
+      "name": "Catégories",
+      "singular": "Catégorie",
+      "fields": [
+        {
+          "id": "title",
+          "label": "Titre",
+          "required": true,
+          "type": "text"
+        },
+        {
+          "id": "intro",
+          "label": "Présentation",
+          "type": "longText"
+        }
+      ]
+    },
+    {
+      "id": "products",
+      "name": "Produits",
+      "singular": "Produit",
+      "fields": [
+        {
+          "id": "name",
+          "label": "Nom",
+          "required": true,
+          "type": "text"
+        },
+        {
+          "id": "price",
+          "label": "Prix",
+          "type": "number",
+          "decimals": 2
+        },
+        {
+          "id": "photo",
+          "label": "Photo",
+          "type": "image"
+        },
+        {
+          "id": "category",
+          "label": "Catégorie",
+          "type": "reference",
+          "collection": "categories"
+        },
+        {
+          "id": "about",
+          "label": "Description",
+          "type": "richText"
+        }
+      ]
+    }
+  ]
+}

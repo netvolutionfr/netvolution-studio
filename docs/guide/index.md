@@ -26,9 +26,13 @@ The guide is available in the Studio: the **?** button of the toolbar, or the "u
 9. [Animations](09-animations.md): on scroll, on hover, reduced motion.
 10. [The AI assistant](10-ai-assistant.md): ask, review, accept.
 
+## Content
+
+11. [Content collections](11-content.md): products, projects, events: entries, lists, pages of entries.
+
 ## Publishing
 
-11. [Publish and deliver](11-publish-and-deliver.md): checks, export, going online, updates, handing over to a developer.
+12. [Publish and deliver](12-publish-and-deliver.md): checks, export, going online, updates, handing over to a developer.
 
 ## Appendices
 

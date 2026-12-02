@@ -226,11 +226,89 @@ async function capture(browser: Browser, url: string, lang: Lang) {
   await page.getByRole('button', { name: t('Assistant IA') }).click();
   await page.getByRole('button', { name: t('Variante sobre') }).click();
   await shot('assistant', page.locator('aside.inspector'));
-  await page.getByRole('button', { name: t('Proposer') }).click();
+  await page.getByRole('button', { name: L('Proposer', 'Propose'), exact: true }).click();
   const review = page.getByRole('dialog', { name: t('Proposition de l’assistant') });
   await review.waitFor({ timeout: 5000 });
   await shot('assistant-proposal', review);
   await review.getByRole('button', { name: t('Rejeter') }).click();
+
+  await page.getByRole('button', { name: t('Assistant IA') }).click();
+
+  // Chapter 12.
+  step(`[${lang}] Content: a collection, an entry, a list, a detail page`);
+  await page.getByRole('button', { name: t('Contenu'), exact: true }).click();
+  await page
+    .getByRole('button', { name: t('Nouvelle collection') })
+    .first()
+    .click();
+  const structure = page.getByRole('dialog');
+  await structure.getByLabel(t('Nom'), { exact: true }).fill(L('Projets', 'Projects'));
+  await structure.getByLabel(t('Nom d’une fiche')).fill(L('Projet', 'Project'));
+  for (const [label, type] of [
+    [L('Titre', 'Title'), ''],
+    [L('Photo', 'Photo'), 'Image'],
+    [L('Résumé', 'Summary'), 'Texte long'],
+  ] as const) {
+    await structure.getByRole('button', { name: t('Ajouter un champ') }).click();
+    const field = structure.locator('.collection-field').last();
+    await field.getByLabel(t('Nom du champ')).fill(label);
+    if (type) await field.getByLabel(t('Type')).selectOption({ label: t(type) });
+    else await field.getByLabel(t('Obligatoire')).check();
+  }
+  await shot('collection-structure', structure);
+  await structure.getByRole('button', { name: t('Enregistrer') }).click();
+  await structure.waitFor({ state: 'hidden' });
+  const form = page.locator('.content-form');
+  for (const [title, summary] of [
+    [
+      L('Boulangerie Lemaire', 'Lemaire bakery'),
+      L('Site vitrine et commande en ligne.', 'Showcase site and online orders.'),
+    ],
+    [
+      L('Cabinet Durand', 'Durand practice'),
+      L('Refonte et prise de rendez-vous.', 'Redesign and appointment booking.'),
+    ],
+    [L('Gîte des Dunes', 'Dunes cottage'), L('Site bilingue et galerie.', 'Bilingual site and gallery.')],
+  ] as const) {
+    await page.getByRole('button', { name: L('Projet : nouvelle fiche', 'New Project') }).click();
+    await form.getByLabel(`${L('Titre', 'Title')} *`).fill(title);
+    const photo = form.getByLabel(L('Photo', 'Photo'));
+    await photo.selectOption({ index: 1 });
+    await form.getByLabel(L('Résumé', 'Summary')).fill(summary);
+    await form.getByLabel(t('Statut')).selectOption('ready');
+    await form.getByRole('button', { name: t('Enregistrer') }).click();
+    await page.getByRole('cell', { name: title }).waitFor({ timeout: 3000 });
+  }
+  await shot('entry-form');
+  await page.getByRole('button', { name: t('Contenu'), exact: true }).click();
+  await page.locator('.canvas-area').waitFor();
+  await page
+    .locator('.pages .pages-item', { hasText: L('Réalisations', 'Work') })
+    .first()
+    .click();
+  await page.keyboard.press('Escape');
+  await library.getByRole('button', { name: t('Liste de fiches'), exact: true }).click();
+  const inspector = page.locator('aside.inspector');
+  await inspector
+    .getByLabel(t('Collection'), { exact: true })
+    .selectOption({ label: L('Projets', 'Projects') });
+  await row(t('Liste de fiches')).first().click();
+  await fill(t('Nombre de fiches'), '2', inspector);
+  await inspector.getByLabel(t('Paginer'), { exact: true }).check();
+  await canvas.locator('.ns-pagination').waitFor({ timeout: 3000 });
+  await shot('collection-list');
+  const pages = page.locator('.pages');
+  await pages.getByRole('button', { name: t('Ajouter une page') }).click();
+  await page.keyboard.press('Escape');
+  await fill(L('Titre', 'Title'), L('Projet', 'Project'));
+  await fill(t('Adresse (slug)'), L('projets', 'projects'));
+  await page
+    .getByLabel(t('Page de fiche de la collection'))
+    .selectOption({ label: L('Projets', 'Projects') });
+  await shot(
+    'detail-page',
+    inspector.locator('.ui-section', { hasText: t('Page de fiche de la collection') }),
+  );
   await page.close();
   console.log(`Screenshots in ${images}`);
 }

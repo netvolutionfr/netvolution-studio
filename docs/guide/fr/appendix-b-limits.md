@@ -54,13 +54,23 @@ Le Studio est jeune : certaines fonctions des page builders n’existent pas enc
 | Deux personnes sur le même projet : la seconde à enregistrer est prévenue d’un conflit | Rechargez la page pour repartir de la version enregistrée, ou choisissez d’écraser |
 | Un projet supprimé part dans une corbeille du serveur, sans restauration depuis l’interface | Demandez à l’administrateur de le récupérer |
 
+## Contenu
+
+| Limite | Contournement |
+|---|---|
+| Une seule liste paginée par page ; pas de points de suspension dans les numéros d’une longue liste | Un **Nombre de fiches** par page plus grand, ou plusieurs pages filtrées différemment |
+| Pas de recherche ni de filtre choisi par le visiteur : les listes sont fixées à la construction du site | Une liste par catégorie, chacune sur sa page |
+| Le type d’un champ enregistré ne change pas | Ajoutez un nouveau champ, recopiez les valeurs, supprimez l’ancien |
+| Une fiche ajoutée à la main dans les sources exportées n’est pas dans le sitemap, et son image n’est optimisée que si une autre fiche l’utilise | Saisissez-la dans le Studio et exportez de nouveau |
+| Les pages de fiche ne sont reconstruites qu’à l’export | Exportez et publiez de nouveau après la saisie des fiches |
+
 ## Export et publication
 
 | Limite | Contournement |
 |---|---|
 | La fenêtre d’export ne garde pas la liste des exports précédents | Téléchargez les archives dès la fin de l’export |
 | Les sources Astro sont au format `.tar.gz` (le site statique est un `.zip`) | macOS et Windows 11 les ouvrent ; sinon 7-Zip |
-| Publication depuis le Studio en SFTP seulement, dans l’application de bureau ; ni FTP, ni Git, ni API d’hébergeur | Netlify accepte le ZIP ; ailleurs, dépôt manuel (chapitre [Publier et livrer](11-publish-and-deliver.md)) |
+| Publication depuis le Studio en SFTP seulement, dans l’application de bureau ; ni FTP, ni Git, ni API d’hébergeur | Netlify accepte le ZIP ; ailleurs, dépôt manuel (chapitre [Publier et livrer](12-publish-and-deliver.md)) |
 | Des sources modifiées à la main par un développeur ne se réimportent pas | Décidez qui fait évoluer le site : le Studio ou le code |
 
 Une limite vous gêne souvent ? Signalez-la à l’équipe : c’est ainsi que se décident les prochaines évolutions.

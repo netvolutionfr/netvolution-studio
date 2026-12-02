@@ -54,13 +54,23 @@ The Studio is young: some features of page builders do not exist yet, others are
 | Two people on the same project: the second to save is warned of a conflict | Reload the page to start again from the saved version, or choose to overwrite |
 | A deleted project is moved to the server's trash and cannot be restored from the interface | Ask the administrator to recover it |
 
+## Content
+
+| Limit | Workaround |
+|---|---|
+| One paginated list per page; no ellipsis in the page numbers of a long list | A larger **Number of entries** per page, or several pages filtered differently |
+| No search or filter chosen by the visitor: lists are fixed at build time | A list per category, each on its own page |
+| The type of a saved field cannot change | Add a new field, copy the values, remove the old one |
+| An entry added by hand in the exported sources is not in the sitemap, and its picture is not optimized unless another entry uses it | Enter it in the Studio and export again |
+| Pages of entries are rebuilt only at export | Export and publish again after entering entries |
+
 ## Export and publishing
 
 | Limit | Workaround |
 |---|---|
 | The export window does not keep the list of previous exports | Download the archives as soon as the export ends |
 | The Astro sources are a `.tar.gz` (the static site is a `.zip`) | macOS and Windows 11 open them; otherwise 7-Zip |
-| Publishing from the Studio by SFTP only, in the desktop application; no FTP, no Git, no host API | Netlify accepts the ZIP; elsewhere, manual upload (chapter [Publish and deliver](11-publish-and-deliver.md)) |
+| Publishing from the Studio by SFTP only, in the desktop application; no FTP, no Git, no host API | Netlify accepts the ZIP; elsewhere, manual upload (chapter [Publish and deliver](12-publish-and-deliver.md)) |
 | Sources changed by hand by a developer cannot be imported back | Decide who evolves the site: the Studio or the code |
 
 Is a limit often in your way? Report it: that is how the next changes are decided.

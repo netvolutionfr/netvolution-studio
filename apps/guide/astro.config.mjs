@@ -49,7 +49,8 @@ export default defineConfig({
           '07-media',
         ]),
         group('Going further', 'Aller plus loin', ['08-reuse', '09-animations', '10-ai-assistant']),
-        group('Publishing', 'Publier', ['11-publish-and-deliver']),
+        group('Content', 'Contenu', ['11-content']),
+        group('Publishing', 'Publier', ['12-publish-and-deliver']),
         group('Appendices', 'Annexes', [
           'appendix-a-equivalences',
           'appendix-b-limits',

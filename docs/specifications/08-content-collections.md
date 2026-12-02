@@ -3,7 +3,7 @@
 **Document:** `docs/specifications/08-content-collections.md`
 **Version:** 1.0
 **Depends on:** `00-foundations.md` (§3.3 CMS independence, §3.4 content separate from the composition, §3.5 static publishing), `02-site-builder.md` (SB-06 media, SB-10 export, SB-11 checks, SB-12 archive), ADR-0008 (per-project persistence), ADR-0020 (rich text)
-**Decision:** [ADR-0032](../architecture/adr/ADR-0032-content-collections.md) (accepted) · **Batches CO-A to CO-D and CO-E1 delivered**
+**Decision:** [ADR-0032](../architecture/adr/ADR-0032-content-collections.md) (accepted) · **Delivered (CO-A to CO-E)**
 
 ## 1. Starting point
 
@@ -84,7 +84,7 @@ A new container component, `collection-list`:
 - The canvas renders the templates with **real entries**, read by the server: the list shows the first entries, the detail page shows the entry chosen in a selector of the document bar.
 - Without entries, the placeholders of the bindings are shown.
 - Fidelity (CLAUDE §6): the canvas and the export render the same entries with the same views; the fidelity bench gets a page with a list and a detail page.
-- **Delivered (CO-D):** on a detail page, a selector of the document bar chooses the ready entry shown (the first by default). The fidelity page comes with CO-E.
+- **Delivered (CO-D):** on a detail page, a selector of the document bar chooses the ready entry shown (the first by default). **Delivered (CO-E2):** the fidelity bench renders the `catalog` fixture (`fixtures/entries/catalog.json`): its paginated list, the page of its first product and of its first category, canvas against export.
 
 ## 5. Entering content
 
@@ -123,7 +123,8 @@ Errors: required field empty in a ready entry, reference to a missing entry, slu
 - Every value is validated against its field on input and before export; texts are escaped by the views, rich text goes through the ADR-0020 model, never as HTML.
 - SQL only through prepared statements; table and column names come from validated ids, never from labels.
 - Image and file fields hold asset ids (no path); the database file is never served.
-- **Volumes: hundreds of entries** per collection (§10, D9). Limits checked by `loadSite` and the server: 20 collections, 50 fields per collection, 2 000 entries per collection; build time of 500 entries with pictures measured in the desktop application and stated in the guide.
+- **Volumes: hundreds of entries** per collection (§10, D9). Limits checked by `loadSite` and the server: 20 collections, 50 fields per collection, 2 000 entries per collection; build time of 500 entries with pictures measured and stated in the guide.
+- **Delivered (CO-E2):** `npm run measure:content [N]` exports the catalog with N products (500 by default), each with its own JPEG 1200×900, and builds it: on an Apple M4 Pro, 5.5 s for the first `astro build` (752 pages, the pictures optimized), 1.6 s for the next ones (pictures in Astro's cache); the export itself takes 0.2 s.
 
 ## 8. Development plan
 
@@ -134,6 +135,8 @@ Errors: required field empty in a ready entry, reference to a missing entry, slu
 | CO-C | Bindings and the `collection-list` component in the canvas, with real entries |
 | CO-D | Detail pages, links to entries, SEO and sitemap of the generated pages |
 | CO-E | Astro export (content collections, pagination), checks, fidelity bench, demonstration, guide |
+
+**Delivered (CO-E2):** `npm run demo:catalog` builds a catalog through the Studio's interface only (collection, five ready entries and a draft with their pictures, a paginated list, a detail page with its search fields), exports the static site, stops the Studio and checks the served site: pages of the list and of each entry, no draft, sitemap, WebP pictures, no script, accessibility (axe), entries in `src/content/` and in `data/content.sqlite`. Guide chapter 11, "Content collections", in both languages.
 
 ## 9. Out of scope
 

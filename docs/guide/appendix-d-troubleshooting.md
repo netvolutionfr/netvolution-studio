@@ -32,7 +32,7 @@ Click each error to go to the element concerned: most often a link to an unpubli
 Check that you saved, exported **again**, then replaced **all** the files at the host. Clear the browser cache (<kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>R</kbd>).
 
 **The pages show online, but not the 404 page, or the redirects do not work.**
-They need a configuration of the host (chapter [Publish and deliver](11-publish-and-deliver.md)).
+They need a configuration of the host (chapter [Publish and deliver](12-publish-and-deliver.md)).
 
 **Images or styles are missing online.**
 The site must be at the **root** of the domain, and it is **the content** of the exported folder that must be copied, not the folder itself.
@@ -52,7 +52,7 @@ No. Rebuild it in the Studio, starting from a template; it is often the opportun
 Not yet: the Studio is for the team. Changes go through you, then through a new export.
 
 **Where are the sites hosted?**
-Wherever you want: the Studio produces files, to upload to any host (chapter [Publish and deliver](11-publish-and-deliver.md)).
+Wherever you want: the Studio produces files, to upload to any host (chapter [Publish and deliver](12-publish-and-deliver.md)).
 
 **Are my projects backed up?**
 On the Studio's server, on each save. For a copy of your own, export the **project archive** (**⋯** menu).

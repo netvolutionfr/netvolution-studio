@@ -166,20 +166,19 @@ try {
 
   step('Contrôles, export Astro et build statique depuis le Studio (npm ci + astro build, hors dépôt)');
   await page.getByRole('button', { name: 'Plus d’actions' }).click();
-  await page.getByRole('menuitem', { name: 'Exporter le site (Astro)…' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Exporter le site' });
+  await page.getByRole('menuitem', { name: 'Télécharger le site (ZIP)…' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Télécharger le site' });
   await dialog.getByText('Contrôles avant export').waitFor({ timeout: 5000 });
-  await dialog.getByLabel(/Construire aussi le site statique/).check();
-  await dialog.getByRole('button', { name: 'Exporter', exact: true }).click();
-  const result = dialog.locator('.export-result');
-  await result
+  await dialog.getByRole('button', { name: 'Préparer le ZIP' }).click();
+  // The static build runs in the background (PU-01); the ZIP link appears when it is done.
+  const zipLink = dialog.getByRole('link', { name: 'Télécharger le ZIP' });
+  await zipLink
     .waitFor({ timeout: 10 * 60_000 })
     .catch(async () => fail(`export : ${await dialog.textContent()}`));
-  const [exportDir, staticDir] = (await result.locator('code').allTextContents()).map((t) => t.trim()) as [
-    string,
-    string,
-  ];
-  if (!staticDir) fail('build statique absent');
+  const zipName = /\/api\/exports\/(.+)\.zip$/.exec((await zipLink.getAttribute('href')) ?? '')?.[1];
+  if (!zipName) fail('ZIP du site absent');
+  const staticDir = join(work, 'exports', zipName as string);
+  const exportDir = staticDir.replace(/-static$/, '');
   await dialog.getByRole('button', { name: 'Fermer' }).click();
 
   const html = await readFile(join(staticDir, 'index.html'), 'utf8');

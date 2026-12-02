@@ -81,7 +81,7 @@ Still with nothing selected, the **Site** section of the inspector sets:
 
 When an existing site is rebuilt, its old addresses must lead to the new pages, for visitors as for Google. The **Redirects** section lists them: an **Old address** (`/our-services/`), a **To** destination (a page of the site or an address) and the **Permanent (301)** box, to tick for a final move.
 
-A static site cannot enforce a real 301 redirect on its own: the export provides a page that redirects, plus configuration files for the host. The chapter [Publish and deliver](11-publish-and-deliver.md) explains what to do with them.
+A static site cannot enforce a real 301 redirect on its own: the export provides a page that redirects, plus configuration files for the host. The chapter [Publish and deliver](12-publish-and-deliver.md) explains what to do with them.
 
 ## Checking the site like a visitor
 
