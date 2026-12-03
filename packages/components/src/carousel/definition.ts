@@ -83,6 +83,7 @@ export const carousel = defineComponent({
   },
   children: 'none',
   styleGroups: ['spacing', 'size', 'item', 'visibility', 'position', 'effects'],
+  content: ['images'],
   fields: [
     {
       kind: 'assets',

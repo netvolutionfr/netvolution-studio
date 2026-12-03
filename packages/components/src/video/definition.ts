@@ -46,6 +46,7 @@ export const video = defineComponent({
   }),
   children: 'none',
   styleGroups: ['spacing', 'size', 'item', 'visibility', 'position', 'effects'],
+  content: ['url', 'title'],
   fields: [
     { kind: 'text', prop: 'url', label: t('components.video.fields.url'), bindable: false },
     { kind: 'text', prop: 'title', label: t('components.video.fields.title'), bindable: false },

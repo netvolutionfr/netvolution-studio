@@ -1028,7 +1028,8 @@
     "aiContent": "Contenu trop long",
     "videoUrl": "Adresse YouTube ou Vimeo attendue",
     "formAction": "adresse https:// attendue",
-    "fieldName": "lettres, chiffres, - et _, en commençant par une lettre"
+    "fieldName": "lettres, chiffres, - et _, en commençant par une lettre",
+    "repeatRange": "le nombre minimum d’éléments dépasse le maximum"
   },
   "checks": {
     "homeUnpublished": "La page d'accueil n'est pas publiée",
@@ -1833,5 +1834,18 @@
     "noField": "Aucun",
     "entry": "Fiche affichée",
     "noEntry": "Aucune fiche prête : textes de remplacement affichés"
+  },
+  "editorMode": {
+    "design": "Réservé au mode Conception : le rédacteur ne change que le contenu.",
+    "notEditable": "Cet élément n’est pas un contenu modifiable en mode Rédaction.",
+    "structure": "Les éléments s’ajoutent, se déplacent ou se suppriment seulement dans un conteneur répétable.",
+    "repeatModel": "Un nouvel élément doit être la copie d’un élément existant du conteneur.",
+    "repeatCount": "Ce conteneur compte entre {{min}} et {{max}} éléments.",
+    "pagesCreate": "La création de pages n’est pas autorisée en mode Rédaction pour ce projet.",
+    "pagesDelete": "La suppression de pages, ou leur retrait du site, n’est pas autorisée en mode Rédaction pour ce projet.",
+    "pageTemplate": "Une nouvelle page doit être la copie d’un modèle de page.",
+    "menus": "La modification des menus n’est pas autorisée en mode Rédaction pour ce projet.",
+    "required": "Ce contenu est obligatoire.",
+    "maxLength": "{{max}} caractères au plus."
   }
 }

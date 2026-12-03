@@ -37,6 +37,13 @@ describe('built-in components', () => {
     }
   });
 
+  it('content props (EM-03) are fields of the inspector', () => {
+    for (const def of Object.values(definitions)) {
+      const fields = new Set(def.fields.map((f) => f.prop));
+      for (const prop of def.content ?? []) expect(fields.has(prop), `${def.type}.${prop}`).toBe(true);
+    }
+  });
+
   it('views are self-contained and pure (copied verbatim into exports)', () => {
     for (const def of Object.values(definitions)) {
       const src = readFileSync(join(import.meta.dirname, def.type, 'view.tsx'), 'utf8');

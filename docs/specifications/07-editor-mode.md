@@ -3,7 +3,7 @@
 **Document:** `docs/specifications/07-editor-mode.md`
 **Version:** 1.1 (vocabulary of GLOSSARY.md: Designer, Design mode, page template)
 **Depends on:** `02-site-builder.md`, `03-creative-studio.md` (CS-03 reusable components), `04-direct-editing.md`, ADR-0003 (commands), ADR-0011 (symbol parameters)
-**Decision:** [ADR-0031](../architecture/adr/ADR-0031-editor-mode.md) (accepted)
+**Decision:** [ADR-0031](../architecture/adr/ADR-0031-editor-mode.md) (accepted) · **In progress (EM-A delivered)**
 
 ## 1. Starting point
 
@@ -28,6 +28,7 @@
 - **Returning to Design mode** asks for an explicit confirmation that names the risk (the design and the structure become changeable), without a password. The return is recorded with its date in the project.
 - The mode is visible at all times in the document bar.
 - Site templates (CS-02) carry the editable regions (EM-02) and the rights (EM-04), not the mode.
+- **Delivered (EM-A):** `site.editor { mode: 'designer' | 'editor', rights? }`, absent meaning Design mode. No command changes it: delivering, returning and the recorded date of the return come with the designer's interface (EM-B).
 
 ### EM-02 — Editable regions, decided by the designer
 
@@ -56,6 +57,8 @@ Each component declares in the registry which of its properties are **content** 
 - Form (ADR-0026): the labels and the receiving address.
 
 A property that is not declared as content is design: frozen in Editor mode.
+
+- **Delivered (EM-A):** `ComponentDefinition.content`, the list of content props, a subset of the inspector's fields (checked by the tests). The navigation and the links take their entries from the menus (`menus.edit`); the tabs, the containers, the collection list and the separators have no content props.
 
 ### EM-04 — Pages
 
@@ -87,6 +90,7 @@ A property that is not declared as content is design: frozen in Editor mode.
 - A refused command returns a `Message` (key and parameters), shown to the user; a batch (ADR-0013) containing one refused command is refused as a whole.
 - The AI assistant in Editor mode gets only the commands allowed (editorial assistance, CS-08); its proposals are filtered the same way before preview.
 - The server checks the same rules on save: a site saved in Editor mode whose structure or design changed compared with the saved one is refused (defense against a modified client).
+- **Delivered (EM-A):** `editorRefusal(before, after, registry)` compares the two versions of the site rather than the parameters of each command, so a new command cannot bypass it, and the server check of EM-D will reuse it. The store calls it after each command and `runBatch` after each call of a batch (the AI assistant included): a refused command returns `not-allowed` with an `editorMode.*` message and changes nothing. A new repeated item, or a new page, must have the same shape as an existing item, or a page template, except for its editable props; reusable component definitions and the inside of instances are read-only, except the parameters of an instance marked `content`.
 
 ## 4. Security
 

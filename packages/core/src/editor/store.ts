@@ -13,6 +13,7 @@ import {
   commands,
   newNodeId,
 } from './commands.ts';
+import { editorRefusal } from './mode.ts';
 
 export type JournalEntry = { name: CommandName; params: unknown };
 /**
@@ -134,6 +135,8 @@ export function createEditorStore(initial: Site, registry: Registry) {
           error: { code: 'invalid', message: msg('text', { text: check.diagnostics.map((d) => d.message) }) },
         };
     }
+    const refusal = result.ok && editorRefusal(state.doc, result.doc, registry);
+    if (refusal) result = { ok: false, error: { code: 'not-allowed', message: refusal } };
     if (!result.ok) {
       set({ lastError: result.error });
       return result;

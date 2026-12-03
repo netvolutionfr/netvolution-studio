@@ -15,6 +15,7 @@ export const tab = defineComponent({
   styleGroups: ['spacing', 'item', 'visibility', 'position', 'effects'],
   // The label is the tab button rendered by the parent Tabs.
   inline: { prop: 'title', selector: '#{id}-tab' },
+  content: ['title'],
   fields: [{ kind: 'text', prop: 'title', label: t('components.tab.fields.title') }],
   display: 'block',
   viewName: 'Tab',

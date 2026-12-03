@@ -13,6 +13,7 @@ export const accordionItem = defineComponent({
   children: 'any',
   styleGroups: ['spacing', 'item', 'visibility', 'position', 'effects'],
   inline: { prop: 'title', selector: '.ns-{id} > summary' },
+  content: ['title'],
   fields: [
     { kind: 'text', prop: 'title', label: t('components.accordionItem.fields.title') },
     { kind: 'boolean', prop: 'open', label: t('components.accordionItem.fields.open') },
