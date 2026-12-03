@@ -66,6 +66,7 @@ export const gallery = defineComponent({
   }),
   children: 'none',
   styleGroups: ['spacing', 'size', 'grid', 'item', 'visibility', 'position', 'effects'],
+  content: ['images'],
   fields: [
     {
       kind: 'assets',

@@ -20,6 +20,7 @@ export const icon = defineComponent({
   resolve: (props) => ({ label: props.label, node: ICONS[props.name].node }),
   children: 'none',
   styleGroups: ['spacing', 'item', 'typography', 'visibility', 'position', 'effects'],
+  content: ['name', 'label'],
   fields: [
     {
       kind: 'select',

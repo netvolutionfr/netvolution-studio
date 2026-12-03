@@ -1028,7 +1028,8 @@
     "aiContent": "Content too long",
     "videoUrl": "YouTube or Vimeo address expected",
     "formAction": "https:// address expected",
-    "fieldName": "letters, digits, - and _, starting with a letter"
+    "fieldName": "letters, digits, - and _, starting with a letter",
+    "repeatRange": "the minimum number of items is above the maximum"
   },
   "checks": {
     "homeUnpublished": "The home page is not published",
@@ -1833,5 +1834,18 @@
     "noField": "None",
     "entry": "Entry shown",
     "noEntry": "No ready entry: placeholders shown"
+  },
+  "editorMode": {
+    "design": "Reserved to Design mode: the editor changes the content only.",
+    "notEditable": "This element is not editable content in Editor mode.",
+    "structure": "Items are added, moved or removed only in a repeatable container.",
+    "repeatModel": "A new item must be a copy of an existing item of the container.",
+    "repeatCount": "This container holds between {{min}} and {{max}} items.",
+    "pagesCreate": "Creating pages is not allowed in Editor mode for this project.",
+    "pagesDelete": "Deleting pages, or leaving them out of the site, is not allowed in Editor mode for this project.",
+    "pageTemplate": "A new page must be a copy of a page template.",
+    "menus": "Changing the menus is not allowed in Editor mode for this project.",
+    "required": "This content is required.",
+    "maxLength": "At most {{max}} characters."
   }
 }

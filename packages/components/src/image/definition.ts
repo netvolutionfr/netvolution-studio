@@ -51,6 +51,7 @@ export const image = defineComponent({
   },
   children: 'none',
   styleGroups: ['spacing', 'size', 'item', 'background', 'visibility', 'position', 'effects', 'media'],
+  content: ['assetId', 'alt', 'caption', 'link'],
   fields: [
     { kind: 'asset', prop: 'assetId', label: t('components.image.fields.assetId'), accept: ['image', 'svg'] },
     { kind: 'text', prop: 'alt', label: t('components.image.fields.alt') },
