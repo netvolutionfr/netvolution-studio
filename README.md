@@ -176,6 +176,8 @@ Tatsu (a WordPress page builder) is an ergonomic reference only; none of its cod
 
 The three planned milestones are delivered and validated (10/30/2026): visual editor of a page, complete showcase site, then creativity and productivity (reuse, animations, AI). Changes followed (ADR-0017 to ADR-0026), then the desktop application and the device preview (ADR-0027, ADR-0028). Known limitations: [docs/limitations.md](docs/limitations.md).
 
+In progress: the Editor mode ([ADR-0031](docs/architecture/adr/ADR-0031-editor-mode.md)). Planned: **driving the Studio with your own AI agent**: connect Claude Code, Codex or any MCP client to the Studio on your computer and let it build and adjust the site, live in the canvas, undoable, sensitive changes waiting for your approval ([specification](docs/specifications/09-mcp.md), [ADR-0033](docs/architecture/adr/ADR-0033-mcp-server.md)).
+
 Out of the current scope: accounts and roles in the Studio, real-time collaboration, editorial administration for the client, e-commerce, WordPress migration.
 
 ## Development
