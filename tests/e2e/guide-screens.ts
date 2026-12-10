@@ -309,6 +309,28 @@ async function capture(browser: Browser, url: string, lang: Lang) {
     'detail-page',
     inspector.locator('.ui-section', { hasText: t('Page de fiche de la collection') }),
   );
+
+  step(`[${lang}] AI agents (MCP)`);
+  await page.goto(`${url}/`);
+  await page.getByRole('button', { name: t('Agents IA'), exact: true }).click();
+  const agents = page.getByRole('dialog', { name: t('Agents IA (MCP)') });
+  await agents.getByLabel(t('Autoriser les agents IA à se connecter')).check();
+  // The keys of the other language's run: one key on the picture.
+  const revoke = agents.getByRole('button', { name: t('Révoquer') });
+  while ((await revoke.count()) > 0) {
+    const before = await revoke.count();
+    await revoke.first().click();
+    await page.waitForFunction(
+      ([n]) => document.querySelectorAll('.agents-keys li').length < (n as number),
+      [before],
+    );
+  }
+  await agents
+    .getByLabel(t('Nom'), { exact: true })
+    .fill(L('Claude Code sur mon portable', 'Claude Code on my laptop'));
+  await agents.getByRole('button', { name: t('Créer la clé') }).click();
+  await agents.locator('.agents-created').waitFor({ timeout: 3000 });
+  await shot('agents', agents);
   await page.close();
   console.log(`Screenshots in ${images}`);
 }
@@ -324,6 +346,8 @@ const app = await serve(join(repo, 'apps/studio/dist'), {
     fontsDir: join(repo, 'fonts'),
     // Simulated provider (deterministic, no network) for the assistant chapter.
     ai: aiConfigFromEnv({ NS_AI_PROVIDER: 'simulated' }),
+    // AI agents chapter (ADR-0033): settings and keys of this temporary instance.
+    mcp: {},
   }),
 });
 const browser = await chromium.launch();

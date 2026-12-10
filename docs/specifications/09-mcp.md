@@ -3,7 +3,7 @@
 **Document:** `docs/specifications/09-mcp.md`
 **Version:** 1.1 (decisions of §8)
 **Depends on:** `03-creative-studio.md` (CS-08 to CS-11), `07-editor-mode.md`, `08-content-collections.md`, ADR-0013 (catalog, batches, log), ADR-0014 (AI providers), ADR-0028 (desktop application)
-**Decision:** [ADR-0033](../architecture/adr/ADR-0033-mcp-server.md) (accepted) · **Planned**
+**Decision:** [ADR-0033](../architecture/adr/ADR-0033-mcp-server.md) (accepted) · **In progress (MCP-A delivered)**
 
 ## 1. Starting point
 
@@ -60,9 +60,9 @@
 | `get_tokens` | design tokens with their resolved values |
 | `list_media` | metadata of the media library (id, name, type, size, alternative), never the files |
 | `check_site` | the checks of the Studio: links, accessibility warnings, SEO, Editor mode |
-| `get_log` | the last entries of the operation log |
 
-- Answers are capped (e.g. 100 KB); beyond, the tool says how to narrow (`nodeId`, `depth`).
+- Answers are capped at 100 KB; beyond, the tool says how to narrow (`nodeId`, `depth`).
+- The operation log of ADR-0013 lives in the Studio tab, not on the server: no `get_log` tool. MCP batches will carry their own history (MCP-B, `revert_batch`).
 - Texts coming from the site are returned as data fields, never mixed with the tool's own messages.
 
 ### MC-05 — Writing tools
@@ -109,7 +109,7 @@
 
 | Batch | Content | Demonstration |
 |-------|---------|---------------|
-| **MCP-A** | Endpoint, settings, access keys, reading tools (MC-01, MC-02, MC-04), log (MC-09), guide chapter | Claude Code connected with a *Read only* key describes the demonstration site |
+| **MCP-A** (delivered) | Endpoint, settings, access keys, reading tools (MC-01, MC-02, MC-04), log (MC-09), guide chapter. Keys are read-only: permissions and policy are chosen in the Studio from MCP-B | Claude Code connected with a *Read only* key describes the demonstration site |
 | **MCP-B** | `preview_batch`, `apply_batch`, `revert_batch`, rules MC-03, project event channel, live replay and proposals (MC-05, MC-06) | the agent adds a section to a page open in the Studio; the designer sees it appear and undoes it |
 | **MCP-C** | `render`, `measure` (MC-08), after measuring startup time and memory of the headless browser | the agent corrects a spacing at 375 px and shows the before/after |
 | **MCP-D** | Collection entries and media import (MC-07) | the agent adds three events to the catalog demonstration |

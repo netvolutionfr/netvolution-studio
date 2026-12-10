@@ -12,7 +12,8 @@ Three questions must be settled: where the server runs, who may call it, and how
 
 ## Decision
 
-1. **The MCP server is part of the Studio server**, on the endpoint `/mcp` (Streamable HTTP transport), with the official TypeScript SDK (`@modelcontextprotocol/sdk`, pinned). No separate process, no second implementation of the business rules: every write goes through `runBatch` and the Editor Core.
+1. **The MCP server is part of the Studio server**, on the endpoint `/mcp` (Streamable HTTP transport), stateless, each request answered with one JSON object. No separate process, no second implementation of the business rules: every write goes through `runBatch` and the Editor Core.
+   - **No SDK** (amended at batch MCP-A). The official TypeScript SDK brings a web framework (express, hono), an OAuth stack and a dozen other packages; the subset the Studio uses (JSON-RPC over POST, `initialize`, `server/discover`, `tools/list`, `tools/call`, `ping`) is about two hundred lines in `apps/studio/dev-server/mcp/index.ts`. It speaks the 2026-07-28 revision (protocol version per request) and the earlier ones (2025-03-26 to 2025-11-25, `initialize` handshake, no session); interoperability is checked with the official SDK client.
 2. **Local only.** The endpoint exists only when the server listens on the loopback (desktop application, local development) and the user has enabled it. It checks `Host` and `Origin` (DNS rebinding, already done for the API). The hosted container (ADR-0015) does not expose it: a remote MCP server needs OAuth 2.1 (MCP authorization) and identities, out of scope (CLAUDE §2, "public MCP server").
 3. **Access keys.** A client authenticates with a bearer key created in the Studio, shown once, stored as a SHA-256 hash. A key carries a name, the projects it reaches, its permissions (`read` plus those of ADR-0013) and its approval policy (`apply` or `propose`). Keys are revocable. This is a capability key for a local tool, not a user account (no password, no session).
 4. **The server is the single writer.** An MCP batch is applied to the saved site with the same optimistic concurrency as a save (ETag). The Studio tabs showing the project receive an event with the calls and the ids the server generated, and replay them as **one history entry** (origin `mcp`): the designer sees the change live and can undo it. A tab whose version is not the one the batch started from shows a conflict and offers to reload (never a silent merge).
@@ -31,7 +32,7 @@ Three questions must be settled: where the server runs, who may call it, and how
 
 ## Consequences
 
-- One new server dependency (`@modelcontextprotocol/sdk`), absent from the Studio bundle and from exports; `playwright-core` at MCP-C if confirmed.
+- No new dependency at MCP-A (`zod` was already used by the core); `playwright-core` at MCP-C if confirmed. Following a new revision of the protocol is our job: the tests pin the behavior expected by each supported version.
 - The desktop shell (`desktop/src-tauri/src/main.rs`) picks the fixed port when MCP is enabled; agents reach the Studio only while it runs.
 - A site designer is expected to have Chrome; without it, the agent works without visual feedback.
 - The Studio gains a project event channel (server → tabs), reused later for other external changes.

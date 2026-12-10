@@ -64,6 +64,15 @@ Le Studio est jeune : certaines fonctions des page builders n’existent pas enc
 | Une fiche ajoutée à la main dans les sources exportées n’est pas dans le sitemap, et son image n’est optimisée que si une autre fiche l’utilise | Saisissez-la dans le Studio et exportez de nouveau |
 | Les pages de fiche ne sont reconstruites qu’à l’export | Exportez et publiez de nouveau après la saisie des fiches |
 
+## Agents IA
+
+| Limite | Contournement |
+|---|---|
+| Les agents lisent les sites mais ne les modifient pas encore | Demandez à l’agent un plan précis, puis appliquez-le dans le Studio ou avec l’[assistant IA](10-ai-assistant.md) |
+| Les agents ne joignent que le Studio de votre ordinateur, pendant qu’il est ouvert | Laissez le Studio ouvert pendant que l’agent travaille |
+| Un agent voit la version enregistrée du site | Enregistrez avant de l’interroger |
+| Un agent ne voit pas encore le rendu de la page | Vérifiez dans le canevas et l’aperçu du site |
+
 ## Export et publication
 
 | Limite | Contournement |

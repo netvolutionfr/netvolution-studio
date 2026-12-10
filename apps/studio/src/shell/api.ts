@@ -367,3 +367,42 @@ export const deleteEntry = async (projectId: string, collectionId: string, id: s
 /** Swaps an entry with its previous version. */
 export const restoreEntry = (projectId: string, collectionId: string, id: string) =>
   postJson<Entry>(entries(projectId, collectionId, `/${id}/restore`));
+
+/** Local MCP server (ADR-0033): settings and access keys; a key's secret is returned once, at creation. */
+export type McpKey = {
+  id: string;
+  name: string;
+  hint: string;
+  projects: '*' | string[];
+  permissions: string[];
+  policy: 'apply' | 'propose';
+  createdAt: string;
+  expiresAt?: string;
+};
+export type McpStatus = {
+  available: boolean;
+  enabled: boolean;
+  port: number;
+  active: boolean;
+  reason: 'portBusy' | 'restart' | null;
+  url: string;
+  desktop: boolean;
+  keys: McpKey[];
+};
+export const mcpStatus = async () => (await (await call('./api/mcp')).json()) as McpStatus;
+export const updateMcp = async (patch: { enabled?: boolean; port?: number }) =>
+  (await (
+    await call('./api/mcp', { method: 'PUT', headers: HEADERS, body: JSON.stringify(patch) })
+  ).json()) as McpStatus;
+export const createMcpKey = async (input: {
+  name: string;
+  projects: '*' | string[];
+  permissions: string[];
+  policy: 'apply' | 'propose';
+  expiresAt?: string;
+}) =>
+  (await (
+    await call('./api/mcp/keys', { method: 'POST', headers: HEADERS, body: JSON.stringify(input) })
+  ).json()) as { key: McpKey; secret: string };
+export const revokeMcpKey = async (id: string) =>
+  void (await call(`./api/mcp/keys/${encodeURIComponent(id)}`, { method: 'DELETE', headers: HEADERS }));

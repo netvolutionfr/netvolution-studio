@@ -32,6 +32,9 @@ import { type AiConfig, createAiService } from './ai/service.ts';
 import { type BuildJob, createBuilds, writeZip } from './build.ts';
 import { ContentError, type ContentStore, openContent, type StoredEntry } from './content.ts';
 import type { Lan } from './lan.ts';
+import { createMcp } from './mcp/index.ts';
+import { createKeyStore, newKeySchema, publicKey, updateSettingsSchema } from './mcp/keys.ts';
+import { type ProjectSummary, ToolError } from './mcp/tools.ts';
 import { checkSvg, cleanName, EXT_TYPE, guessFont, MAX_UPLOAD, MEDIA_FILE, MEDIA_TYPES } from './media.ts';
 import {
   checkTarget,
@@ -73,6 +76,12 @@ export type ApiOptions = {
   secrets?: Secrets;
   /** System file dialogs of the desktop application: saving an export where the user chooses. */
   files?: Files;
+  /**
+   * Local MCP server (ADR-0033): only where the Studio runs on the user's own machine; absent:
+   * unavailable. `listenPort`: the desktop application, whose endpoint lives on the fixed port of the
+   * settings only (`portBusy`: that port was taken at launch).
+   */
+  mcp?: { listenPort?: number; portBusy?: boolean };
 };
 
 type PublishJob = {
@@ -241,6 +250,71 @@ export function createApi(options: ApiOptions) {
       if (!(await stat(join(projectsDir, id)).catch(() => null))) return id;
     }
   };
+
+  /** Projects, most recently modified first (GET /api/projects, MCP list_projects). */
+  const projectList = async (): Promise<ProjectSummary[]> => {
+    const list: ProjectSummary[] = [];
+    for (const id of (await readdir(projectsDir)).filter((n) => PROJECT_ID.test(n))) {
+      const path = join(projectsDir, id, 'site.json');
+      const site = JSON.parse(await readFile(path, 'utf8').catch(() => 'null')) as Site | null;
+      if (!site) continue;
+      const updatedAt = (await stat(path)).mtime.toISOString();
+      list.push({
+        id,
+        name: site.name,
+        mode: site.editor?.mode ?? 'designer',
+        pages: site.pages.length,
+        updatedAt,
+      });
+    }
+    return list.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  };
+
+  // Local MCP server (ADR-0033).
+  const mcpKeys = createKeyStore(options.dataDir);
+  const mcpStatus = async (host: string | undefined) => {
+    const settings = await mcpKeys.read();
+    const fixed = options.mcp?.listenPort;
+    const active = !!options.mcp && settings.enabled && (fixed === undefined || fixed === settings.port);
+    return {
+      available: !!options.mcp,
+      enabled: settings.enabled,
+      port: settings.port,
+      active,
+      // Enabled but off: the fixed port was taken at launch, or the application must restart to use it.
+      reason: !settings.enabled || active ? null : options.mcp?.portBusy ? 'portBusy' : 'restart',
+      url:
+        fixed === undefined ? `http://${host ?? '127.0.0.1'}/mcp` : `http://127.0.0.1:${settings.port}/mcp`,
+      desktop: fixed !== undefined,
+      keys: settings.keys.map(publicKey),
+    };
+  };
+  const mcp = createMcp({
+    keys: mcpKeys,
+    active: async () => (await mcpStatus(undefined)).active,
+    logFile: join(options.dataDir, 'mcp-log.jsonl'),
+    context: (key) => {
+      const reaches = (id: string) => key.projects === '*' || key.projects.includes(id);
+      return {
+        listProjects: async () => (await projectList()).filter((p) => reaches(p.id)),
+        loadProject: async (id) => {
+          // A project out of reach reads as a missing one: the key learns nothing of the others.
+          const current = PROJECT_ID.test(id) && reaches(id) ? await readSite(id).catch(() => null) : null;
+          if (current === null) throw new ToolError(`No project "${id}". list_projects lists them.`);
+          return { site: JSON.parse(current) as Site, version: etagOf(current) };
+        },
+        checkProject: async (id) => {
+          if (!PROJECT_ID.test(id) || !reaches(id)) throw new ToolError(`No project "${id}".`);
+          const saved = JSON.parse(await readSite(id).catch(() => 'null')) as Site | null;
+          if (!saved) throw new ToolError(`No project "${id}".`);
+          const present = new Set(await readdir(join(projectDir(id), 'media')).catch(() => []));
+          const store = content(id);
+          const all = Object.fromEntries((saved.collections ?? []).map((c) => [c.id, store.list(c)]));
+          return checkSite(saved, registry, present, all).checks;
+        },
+      };
+    },
+  });
 
   const ai = createAiService(
     options.ai ?? {
@@ -411,9 +485,46 @@ export function createApi(options: ApiOptions) {
       res.end(content);
       return true;
     }
+    if (url.pathname === '/mcp' && options.mcp) {
+      await ready;
+      await mcp(req, res);
+      return true;
+    }
     if (!url.pathname.startsWith('/api/')) return false;
     checkOrigin(req);
     await ready;
+
+    // Local MCP server (ADR-0033): settings and access keys, from the Studio only (X-NS-Request).
+    if (url.pathname === '/api/mcp' || url.pathname.startsWith('/api/mcp/')) {
+      if (url.pathname === '/api/mcp' && req.method === 'GET') {
+        send(200, await mcpStatus(req.headers.host));
+        return true;
+      }
+      if (!options.mcp) throw new HttpError(404, msg('server.route'));
+      if (url.pathname === '/api/mcp' && req.method === 'PUT') {
+        const input = updateSettingsSchema.safeParse(await jsonBody(req));
+        if (!input.success) throw new HttpError(400, msg('server.mcpSettings'));
+        await mcpKeys.update(input.data);
+        send(200, await mcpStatus(req.headers.host));
+        return true;
+      }
+      if (url.pathname === '/api/mcp/keys' && req.method === 'POST') {
+        const input = newKeySchema.safeParse(await jsonBody(req));
+        if (!input.success) throw new HttpError(400, msg('server.mcpKey'));
+        // Every key reads: the other permissions act on what it has read.
+        const permissions = [...new Set(['read' as const, ...input.data.permissions])];
+        const { key, secret } = await mcpKeys.create({ ...input.data, permissions });
+        send(201, { key: publicKey(key), secret });
+        return true;
+      }
+      const revoke = /^\/api\/mcp\/keys\/(k[a-z0-9]{10})$/.exec(url.pathname);
+      if (revoke && req.method === 'DELETE') {
+        if (!(await mcpKeys.revoke(revoke[1] as string))) throw new HttpError(404, msg('server.mcpKey'));
+        send(200, {});
+        return true;
+      }
+      throw new HttpError(404, msg('server.route'));
+    }
 
     // POST /api/projects/import — an archive (GET …/archive): new project, every media file checked like an upload.
     if (url.pathname === '/api/projects/import' && req.method === 'POST') {
@@ -561,18 +672,7 @@ export function createApi(options: ApiOptions) {
     if (url.pathname === '/api/projects') {
       // GET /api/projects — most recently modified first.
       if (req.method === 'GET') {
-        const list = [];
-        for (const id of (await readdir(projectsDir)).filter((n) => PROJECT_ID.test(n))) {
-          const path = join(projectsDir, id, 'site.json');
-          const site = JSON.parse(await readFile(path, 'utf8').catch(() => 'null')) as Site | null;
-          if (!site) continue;
-          const updatedAt = (await stat(path)).mtime.toISOString();
-          list.push({ id, name: site.name, pages: site.pages.length, updatedAt });
-        }
-        send(
-          200,
-          list.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
-        );
+        send(200, await projectList());
         return true;
       }
       // POST /api/projects — body: a site (template or import, v1 accepted); the server assigns the id

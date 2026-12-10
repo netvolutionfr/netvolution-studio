@@ -92,3 +92,11 @@
 - **AI assistant** unavailable in the desktop application: no screen to enter a key yet.
 - **No automatic update**. macOS is signed and notarized; Windows and Linux are not signed, and not tried yet.
 - **Device preview**: view only (no selection or editing from the phone), over HTTP on the local network with a token. The phone must be on the same Wi-Fi as the computer. Reloading the Studio interrupts the live updates until the dialog is reopened.
+
+## AI agents through MCP (ADR-0033, 09-mcp.md, batch MCP-A)
+
+- **Reading only**: agents describe, search and check the sites; changes (MCP-B), render and measures (MCP-C) come next. Keys created now stay read-only.
+- **Local only**, while the Studio runs: never the hosted container, never the local network. In the desktop application, the fixed port takes effect after a restart; if it is taken, MCP stays off until another port is chosen.
+- **Saved version**: an agent reads `site.json`, not the unsaved changes of an open tab.
+- **Protocol written in-house** (no SDK): checked against the official SDK client (2025-11-25) and by tests for the 2026-07-28 revision; no streaming answers (SSE), no resources or prompts.
+- The request counter (60 per minute per key) lives in memory; the log `mcp-log.jsonl` grows without rotation.

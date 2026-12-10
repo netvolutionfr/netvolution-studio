@@ -64,6 +64,15 @@ The Studio is young: some features of page builders do not exist yet, others are
 | An entry added by hand in the exported sources is not in the sitemap, and its picture is not optimized unless another entry uses it | Enter it in the Studio and export again |
 | Pages of entries are rebuilt only at export | Export and publish again after entering entries |
 
+## AI agents
+
+| Limit | Workaround |
+|---|---|
+| Agents read the sites but do not change them yet | Ask the agent for a precise plan, then apply it in the Studio or with the [AI assistant](10-ai-assistant.md) |
+| Agents only reach the Studio of your own computer, while it is open | Leave the Studio open while the agent works |
+| An agent sees the saved version of the site | Save before asking it |
+| An agent does not see the rendering of the page yet | Check in the canvas and the site preview |
+
 ## Export and publishing
 
 | Limit | Workaround |

@@ -51,6 +51,7 @@ export default defineConfig({
         group('Going further', 'Aller plus loin', ['08-reuse', '09-animations', '10-ai-assistant']),
         group('Content', 'Contenu', ['11-content']),
         group('Publishing', 'Publier', ['12-publish-and-deliver']),
+        group('AI agents', 'Agents IA', ['13-ai-agents']),
         group('Appendices', 'Annexes', [
           'appendix-a-equivalences',
           'appendix-b-limits',
