@@ -1408,7 +1408,8 @@ aside.panel {
   color: var(--text-subtle);
   font-size: var(--text-xs);
 }
-.journal-ai {
+.journal-ai,
+.journal-mcp {
   color: var(--accent-text);
   font-weight: var(--weight-semibold);
 }
@@ -1880,4 +1881,11 @@ aside.panel {
   margin: 0;
   padding: 0 0 0 calc(104px + var(--space-4));
   border: 0;
+}
+
+.toasts-agents {
+  bottom: calc(var(--space-6) + 96px);
+}
+.agents-preset-hint {
+  margin: calc(-1 * var(--space-2)) 0 0 calc(104px + var(--space-4));
 }

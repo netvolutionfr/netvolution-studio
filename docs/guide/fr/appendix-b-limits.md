@@ -68,10 +68,11 @@ Le Studio est jeune : certaines fonctions des page builders n’existent pas enc
 
 | Limite | Contournement |
 |---|---|
-| Les agents lisent les sites mais ne les modifient pas encore | Demandez à l’agent un plan précis, puis appliquez-le dans le Studio ou avec l’[assistant IA](10-ai-assistant.md) |
 | Les agents ne joignent que le Studio de votre ordinateur, pendant qu’il est ouvert | Laissez le Studio ouvert pendant que l’agent travaille |
-| Un agent voit la version enregistrée du site | Enregistrez avant de l’interroger |
+| Un agent lit la version enregistrée du site, et ses lots attendent tant que vous avez des modifications non enregistrées | Enregistrez avant de l’interroger ; acceptez ses propositions avec **Enregistrer et appliquer** |
 | Un agent ne voit pas encore le rendu de la page | Vérifiez dans le canevas et l’aperçu du site |
+| Un agent ne peut pas encore ajouter de fichiers médias ni saisir les fiches des collections | Importez les médias et saisissez les fiches vous-même ; l’agent peut les placer et s’en servir |
+| Les propositions et les points d’annulation des agents sont perdus quand le Studio se ferme | Tranchez les propositions avant de quitter ; ⌘Z annule toujours dans le projet ouvert |
 
 ## Export et publication
 

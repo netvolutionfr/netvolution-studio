@@ -11,6 +11,7 @@ import {
   tm,
 } from '@ns/core';
 import { z } from 'zod';
+import { commandList, describeCommand } from './batches.ts';
 import type { KeyPermission } from './keys.ts';
 
 export type ProjectSummary = { id: string; name: string; mode: string; pages: number; updatedAt: string };
@@ -21,7 +22,15 @@ export type ToolContext = {
   /** Throws `ToolError` for a project the key does not reach, as for a missing one. */
   loadProject(id: string): Promise<{ site: Site; version: string }>;
   checkProject(id: string): Promise<Check[]>;
+  /** The key's permissions (`read` and the command permissions of ADR-0013). */
+  permissions: readonly KeyPermission[];
+  /** Writing (MC-05): bound to the key, which must reach the project. */
+  preview(project: string, calls: Call[]): Promise<unknown>;
+  apply(project: string, calls: Call[], label: string, baseVersion?: string): Promise<unknown>;
+  revert(project: string, batchId: string): Promise<unknown>;
+  proposal(id: string): unknown;
 };
+type Call = { name: string; params: unknown };
 
 /** A failure the agent can act on: returned as a tool result with `isError`, not a protocol error. */
 export class ToolError extends Error {}
@@ -29,7 +38,8 @@ export class ToolError extends Error {}
 type Tool<S extends z.ZodObject = z.ZodObject> = {
   name: string;
   description: string;
-  permission: KeyPermission;
+  /** `write`: any command permission. */
+  permission: KeyPermission | 'write';
   input: S;
   run(args: z.infer<S>, ctx: ToolContext): Promise<unknown>;
 };
@@ -279,12 +289,88 @@ export const TOOLS: Tool[] = [
   }),
 ];
 
+const callsArg = z
+  .array(
+    z.object({
+      name: z.string().describe('Command name (describe_command lists them).'),
+      params: z.record(z.string(), z.unknown()).describe('Its parameters, as given by describe_command.'),
+    }),
+  )
+  .min(1)
+  .max(200)
+  .describe('Commands applied in order, all or none.');
+const labelArg = z
+  .string()
+  .trim()
+  .min(1)
+  .max(120)
+  .describe('What the batch does, in a few words: shown to the designer in the history.');
+
+TOOLS.push(
+  tool({
+    name: 'describe_command',
+    description:
+      'Without `name`: the commands this key may use, with what they do. With `name`: its parameters (JSON Schema). Every change to a site is a batch of these commands.',
+    permission: 'write',
+    input: z.object({ name: z.string().optional() }),
+    run: async ({ name }, ctx) => (name ? describeCommand(name) : { commands: commandList(ctx.permissions) }),
+  }),
+  tool({
+    name: 'preview_batch',
+    description:
+      'Dry run of a batch on the saved site: the changes it would make, the ids it would create, or the first refused call and why. Nothing changes.',
+    permission: 'write',
+    input: z.object({ project: projectArg, calls: callsArg }),
+    run: async ({ project, calls }, ctx) => ctx.preview(project, calls),
+  }),
+  tool({
+    name: 'apply_batch',
+    description:
+      'Applies a batch to the saved site, atomically: all calls or none. The designer sees it at once in the Studio and can undo it. Some batches become a proposal the designer accepts or refuses (removals, unsaved changes in the Studio, keys that ask for approval): then call get_proposal. Pass `baseVersion` (from get_site_outline or get_page) to refuse the batch if the site changed meanwhile.',
+    permission: 'write',
+    input: z.object({
+      project: projectArg,
+      calls: callsArg,
+      label: labelArg,
+      baseVersion: z.string().optional(),
+    }),
+    run: async ({ project, calls, label, baseVersion }, ctx) => ctx.apply(project, calls, label, baseVersion),
+  }),
+  tool({
+    name: 'revert_batch',
+    description:
+      'Restores the site as it was before a batch applied through MCP (its `batchId`), if nothing changed since.',
+    permission: 'write',
+    input: z.object({ project: projectArg, batchId: z.string() }),
+    run: async ({ project, batchId }, ctx) => ctx.revert(project, batchId),
+  }),
+  tool({
+    name: 'get_proposal',
+    description:
+      'State of a proposal: pending, accepted (with the new version, the batchId and the ids created), refused, or failed (with the reason).',
+    permission: 'write',
+    input: z.object({ id: z.string() }),
+    run: async ({ id }, ctx) => ctx.proposal(id),
+  }),
+);
+
+const WRITING = new Set(['apply_batch', 'revert_batch']);
+
 /** Tools a key may call. */
 export const toolsFor = (permissions: readonly KeyPermission[]) =>
-  TOOLS.filter((t) => permissions.includes(t.permission));
+  TOOLS.filter((t) =>
+    t.permission === 'write' ? permissions.some((p) => p !== 'read') : permissions.includes(t.permission),
+  );
 
 /** The MCP `Tool` shape. */
 export const describeTool = (t: Tool) => {
   const { $schema: _, ...inputSchema } = z.toJSONSchema(t.input) as Record<string, unknown>;
-  return { name: t.name, description: t.description, inputSchema, annotations: { readOnlyHint: true } };
+  return {
+    name: t.name,
+    description: t.description,
+    inputSchema,
+    annotations: WRITING.has(t.name)
+      ? { readOnlyHint: false, destructiveHint: true, idempotentHint: false }
+      : { readOnlyHint: true },
+  };
 };

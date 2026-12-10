@@ -390,6 +390,7 @@
     "empty": "Aucune opération.",
     "title": "Journal des opérations",
     "ai": "IA",
+    "agent": "Agent",
     "you": "Vous"
   },
   "review": {
@@ -1249,6 +1250,8 @@
     "route": "Route inconnue",
     "mcpSettings": "Réglages MCP invalides (le port doit être compris entre 1024 et 65535).",
     "mcpKey": "Clé d’accès invalide ou inconnue.",
+    "unsaved": "Enregistrez d’abord le projet.",
+    "proposal": "Cette proposition n’existe plus, ou a déjà été tranchée.",
     "internal": "Erreur interne",
     "json": "JSON invalide",
     "lanAddress": "Aucune adresse sur le réseau local : connectez cet ordinateur à un réseau Wi-Fi ou Ethernet",
@@ -1881,8 +1884,49 @@
     "keyNamePlaceholder": "Claude Code sur mon portable",
     "projects": "Projets",
     "expires": "Expiration",
-    "readOnlyForNow": "Pour l’instant, les agents lisent vos sites : ils décrivent, vérifient et préparent des modifications. Effectuer les modifications arrive dans une prochaine version.",
     "createKey": "Créer la clé",
-    "close": "Fermer"
+    "close": "Fermer",
+    "changed": "{{label}} (appliqué par un agent ; ⌘Z l’annule)",
+    "changedWhileEditing": "{{by}} a modifié le projet enregistré pendant que vous l’éditiez : l’enregistrement sera refusé. Écraser garde votre version et abandonne la modification de l’agent.",
+    "proposes": "{{by}} propose : {{label}}",
+    "morePending_one": "{{count}} autre en attente",
+    "morePending_other": "{{count}} autres en attente",
+    "review": "Examiner",
+    "proposalTitle": "Proposition de {{by}}",
+    "accept": "Appliquer",
+    "saveAndAccept": "Enregistrer et appliquer",
+    "proposalFailed": "La proposition ne s’applique plus au site : {{error}}",
+    "reasons": {
+      "policy": "sa clé demande votre accord",
+      "removal": "elle supprime une partie du site",
+      "manyRemovals": "elle supprime de nombreux éléments",
+      "unsavedChanges": "vous aviez des modifications non enregistrées"
+    },
+    "permissions": "Accès",
+    "presets": {
+      "read": "Lecture seule",
+      "content": "Contenu",
+      "design": "Design",
+      "full": "Complet"
+    },
+    "presetHints": {
+      "read": "Lit les sites, ne change rien.",
+      "content": "Textes, liens, médias des éléments.",
+      "design": "Contenu, styles, tokens, structure, pages : tout sauf les réglages du site et la médiathèque.",
+      "full": "Tout ce que permet le Studio, sauf publier."
+    },
+    "policy": "Modifications",
+    "policies": {
+      "apply": "Appliquées tout de suite (vous les annulez dans le Studio)",
+      "propose": "Proposées, appliquées après votre accord"
+    },
+    "access": {
+      "read": "lecture seule",
+      "content": "contenu",
+      "design": "design",
+      "full": "complet",
+      "custom": "personnalisé"
+    },
+    "approval": "avec accord"
   }
 }

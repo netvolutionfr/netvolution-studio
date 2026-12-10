@@ -22,7 +22,8 @@ export type JournalEntry = { name: CommandName; params: unknown };
  */
 export type JournalRecord = {
   at: string;
-  origin: 'user' | 'ai';
+  /** `mcp`: an AI agent connected to the Studio (ADR-0033). */
+  origin: 'user' | 'ai' | 'mcp';
   label: string;
   commands: string[];
   changes: Message;
@@ -219,6 +220,25 @@ export function createEditorStore(initial: Site, registry: Registry) {
         lastError: null,
       });
       return result;
+    },
+    /**
+     * Takes a version of the site changed elsewhere (an AI agent through MCP, ADR-0033) and already
+     * saved: one history entry, so undo returns to the previous version (unsaved until saved again).
+     */
+    adopt(
+      doc: Site,
+      label: string,
+      commandNames: readonly string[],
+      origin: JournalRecord['origin'] = 'mcp',
+    ) {
+      commit();
+      const commands = commandNames.map((name) => ({ name: name as CommandName, params: null }));
+      set({
+        doc,
+        savedDoc: doc,
+        ...record({ label, commands, before: state.doc, after: doc }, origin),
+        lastError: null,
+      });
     },
     /** Shows another page or layout; selection is cleared (not part of the history). */
     setPage(pageId: string) {

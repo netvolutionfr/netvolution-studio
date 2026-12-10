@@ -390,6 +390,7 @@
     "empty": "No operations.",
     "title": "Operation log",
     "ai": "AI",
+    "agent": "Agent",
     "you": "You"
   },
   "review": {
@@ -1249,6 +1250,8 @@
     "route": "Unknown route",
     "mcpSettings": "Invalid MCP settings (the port must be between 1024 and 65535).",
     "mcpKey": "Invalid or unknown access key.",
+    "unsaved": "Save the project first.",
+    "proposal": "This proposal no longer exists, or has already been decided.",
     "internal": "Internal error",
     "json": "Invalid JSON",
     "lanAddress": "No local network address: connect this computer to a Wi-Fi or Ethernet network",
@@ -1881,8 +1884,49 @@
     "keyNamePlaceholder": "Claude Code on my laptop",
     "projects": "Projects",
     "expires": "Expires",
-    "readOnlyForNow": "For now, agents read your sites: they describe, check and plan changes. Making the changes comes in a next version.",
     "createKey": "Create the key",
-    "close": "Close"
+    "close": "Close",
+    "changed": "{{label}} (applied by an agent; ⌘Z undoes it)",
+    "changedWhileEditing": "{{by}} changed the saved project while you were editing: saving will be refused. Overwrite keeps your version and drops the agent's change.",
+    "proposes": "{{by}} proposes: {{label}}",
+    "morePending_one": "{{count}} more waiting",
+    "morePending_other": "{{count}} more waiting",
+    "review": "Review",
+    "proposalTitle": "Proposal of {{by}}",
+    "accept": "Apply",
+    "saveAndAccept": "Save and apply",
+    "proposalFailed": "The proposal no longer applies to the site: {{error}}",
+    "reasons": {
+      "policy": "its key asks for your approval",
+      "removal": "it removes part of the site",
+      "manyRemovals": "it removes many elements",
+      "unsavedChanges": "you had unsaved changes"
+    },
+    "permissions": "Access",
+    "presets": {
+      "read": "Read only",
+      "content": "Content",
+      "design": "Design",
+      "full": "Full"
+    },
+    "presetHints": {
+      "read": "Reads the sites, changes nothing.",
+      "content": "Texts, links, media of the elements.",
+      "design": "Content, styles, tokens, structure, pages: everything but the site settings and the media library.",
+      "full": "Everything the Studio allows, but publishing."
+    },
+    "policy": "Changes",
+    "policies": {
+      "apply": "Applied at once (you undo them in the Studio)",
+      "propose": "Proposed, applied after your approval"
+    },
+    "access": {
+      "read": "read only",
+      "content": "content",
+      "design": "design",
+      "full": "full",
+      "custom": "custom"
+    },
+    "approval": "with approval"
   }
 }

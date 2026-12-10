@@ -16,6 +16,19 @@ import { guideUrl } from './LanguageMenu.tsx';
 
 const SERVER = 'netvolution-studio';
 
+/** Permission presets of a key (MC-02); `read` always included. */
+const PRESETS = {
+  read: ['read'],
+  content: ['read', 'content'],
+  design: ['read', 'content', 'design', 'structure', 'pages'],
+  full: ['read', 'content', 'design', 'structure', 'pages', 'site'],
+} as const;
+type Preset = keyof typeof PRESETS;
+const presetOf = (permissions: string[]) =>
+  (Object.keys(PRESETS) as Preset[]).find(
+    (p) => PRESETS[p].length === permissions.length && PRESETS[p].every((x) => permissions.includes(x)),
+  );
+
 /** Ready-to-paste configurations of the usual MCP clients (MC-02). */
 const snippets = (url: string, secret: string) => [
   {
@@ -72,6 +85,8 @@ export function AgentsDialog(props: { open: boolean; onClose: () => void }) {
   const [scope, setScope] = useState<'all' | 'some'>('all');
   const [chosen, setChosen] = useState<string[]>([]);
   const [expires, setExpires] = useState('');
+  const [preset, setPreset] = useState<Preset>('design');
+  const [policy, setPolicy] = useState<'apply' | 'propose'>('apply');
   const [created, setCreated] = useState<{ name: string; secret: string } | null>(null);
 
   const act = async (action: () => Promise<unknown>) => {
@@ -103,9 +118,8 @@ export function AgentsDialog(props: { open: boolean; onClose: () => void }) {
       const result = await createMcpKey({
         name: name.trim(),
         projects: scope === 'all' ? '*' : chosen,
-        // Batch MCP-A: agents read; writing arrives with MCP-B.
-        permissions: ['read'],
-        policy: 'apply',
+        permissions: [...PRESETS[preset]],
+        policy,
         ...(expires && { expiresAt: new Date(`${expires}T23:59:59`).toISOString() }),
       });
       setCreated({ name: result.key.name, secret: result.secret });
@@ -240,7 +254,11 @@ export function AgentsDialog(props: { open: boolean; onClose: () => void }) {
                   <span className="agents-key">
                     <strong>{k.name}</strong>
                     <span className="hint">
-                      <code>{k.hint}…</code> ·{' '}
+                      <code>{k.hint}…</code> · {t(`agents.access.${presetOf(k.permissions) ?? 'custom'}`)}
+                      {k.policy === 'propose' &&
+                        presetOf(k.permissions) !== 'read' &&
+                        `, ${t('agents.approval')}`}{' '}
+                      ·{' '}
                       {k.projects === '*' ? t('agents.allProjects') : k.projects.map(projectName).join(', ')}{' '}
                       · {t('agents.createdOn', { date: formatDate(k.createdAt) })}
                       {k.expiresAt && ` · ${t('agents.expiresOn', { date: formatDate(k.expiresAt) })}`}
@@ -313,7 +331,30 @@ export function AgentsDialog(props: { open: boolean; onClose: () => void }) {
                 <input type="date" value={expires} onChange={(e) => setExpires(e.target.value)} />
               </span>
             </label>
-            <p className="hint">{t('agents.readOnlyForNow')}</p>
+            <label className="field">
+              <span className="field-label">{t('agents.permissions')}</span>
+              <span className="field-control">
+                <select value={preset} onChange={(e) => setPreset(e.target.value as Preset)}>
+                  {(Object.keys(PRESETS) as Preset[]).map((p) => (
+                    <option key={p} value={p}>
+                      {t(`agents.presets.${p}`)}
+                    </option>
+                  ))}
+                </select>
+              </span>
+            </label>
+            <p className="hint agents-preset-hint">{t(`agents.presetHints.${preset}`)}</p>
+            {preset !== 'read' && (
+              <label className="field">
+                <span className="field-label">{t('agents.policy')}</span>
+                <span className="field-control">
+                  <select value={policy} onChange={(e) => setPolicy(e.target.value as 'apply' | 'propose')}>
+                    <option value="apply">{t('agents.policies.apply')}</option>
+                    <option value="propose">{t('agents.policies.propose')}</option>
+                  </select>
+                </span>
+              </label>
+            )}
             <div>
               <Button
                 type="submit"

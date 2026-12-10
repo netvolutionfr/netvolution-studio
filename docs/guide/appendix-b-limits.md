@@ -68,10 +68,11 @@ The Studio is young: some features of page builders do not exist yet, others are
 
 | Limit | Workaround |
 |---|---|
-| Agents read the sites but do not change them yet | Ask the agent for a precise plan, then apply it in the Studio or with the [AI assistant](10-ai-assistant.md) |
 | Agents only reach the Studio of your own computer, while it is open | Leave the Studio open while the agent works |
-| An agent sees the saved version of the site | Save before asking it |
+| An agent reads the saved version of the site, and its batches wait while you have unsaved changes | Save before asking it; accept its proposals with **Save and apply** |
 | An agent does not see the rendering of the page yet | Check in the canvas and the site preview |
+| An agent cannot add media files nor edit the entries of collections yet | Import the media and enter the entries yourself; the agent can place and use them |
+| Proposals and the agents' undo points are lost when the Studio quits | Decide the proposals before quitting; ⌘Z still undoes in the open project |
 
 ## Export and publishing
 

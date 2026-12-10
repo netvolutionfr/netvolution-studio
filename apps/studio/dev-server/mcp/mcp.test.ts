@@ -289,3 +289,247 @@ describe('reading tools (MC-04)', () => {
     expect(log).not.toContain(full);
   });
 });
+
+describe('writing tools (MC-03, MC-05, MC-06)', () => {
+  let writer = '';
+  let heading = '';
+  const saved = async (id: string) =>
+    JSON.parse(await readFile(join(dir, 'data', 'projects', id, 'site.json'), 'utf8')) as {
+      nodes: Record<string, { props: Record<string, unknown> }>;
+      pages: { id: string; slug: string }[];
+    };
+  /** Next event of a tab following the project (server-sent events). */
+  async function follow(project: string, client: string) {
+    const res = await fetch(`${base}/api/projects/${project}/events?client=${client}`);
+    const reader = (res.body as ReadableStream<Uint8Array>).getReader();
+    let buffer = '';
+    return {
+      async next() {
+        for (;;) {
+          const event = /data: (.+)\n\n/.exec(buffer);
+          if (event) {
+            buffer = buffer.slice((event.index ?? 0) + event[0].length);
+            return JSON.parse(event[1] as string) as Json;
+          }
+          const { value } = await reader.read();
+          buffer += new TextDecoder().decode(value);
+        }
+      },
+      dirty: (dirty: boolean) => studio(`/api/projects/${project}/presence`, 'POST', { client, dirty }),
+      close: () => reader.cancel(),
+    };
+  }
+
+  beforeAll(async () => {
+    writer = (
+      await newKey({
+        name: 'Writer',
+        permissions: ['read', 'content', 'design', 'structure', 'pages', 'site'],
+      })
+    ).secret;
+    heading = (await call(full, 'find_nodes', { project: projectA, type: 'heading', limit: 1 }))
+      .structuredContent.nodes[0].id;
+  });
+
+  it('offers the writing tools only to keys that may write', async () => {
+    const names = (await rpc(writer, 'tools/list')).body.result.tools.map((t: { name: string }) => t.name);
+    expect(names).toEqual(
+      expect.arrayContaining([
+        'describe_command',
+        'preview_batch',
+        'apply_batch',
+        'revert_batch',
+        'get_proposal',
+      ]),
+    );
+    const apply = (await rpc(writer, 'tools/list')).body.result.tools.find(
+      (t: Json) => t.name === 'apply_batch',
+    );
+    expect(apply.annotations.readOnlyHint).toBe(false);
+    expect((await rpc(full, 'tools/call', { name: 'apply_batch', arguments: {} })).body.error.code).toBe(
+      -32602,
+    );
+
+    const list = (await call(writer, 'describe_command', {})).structuredContent.commands.map(
+      (c: Json) => c.name,
+    );
+    expect(list).toContain('updateNodeProps');
+    expect(list).not.toContain('addAsset');
+    const one = (await call(writer, 'describe_command', { name: 'removePage' })).structuredContent;
+    expect(one).toMatchObject({ name: 'removePage', alwaysProposed: true, params: { type: 'object' } });
+  });
+
+  it('previews without changing, applies atomically, refuses a stale base, reverts', async () => {
+    const tab = await follow(projectA, 'tabaaaaaaa1');
+    const before = await saved(projectA);
+    const set = [{ name: 'updateNodeProps', params: { id: heading, props: { text: 'Nouveau titre' } } }];
+
+    const preview = (await call(writer, 'preview_batch', { project: projectA, calls: set }))
+      .structuredContent;
+    expect(preview.changes.length).toBeGreaterThan(0);
+    expect(await saved(projectA)).toEqual(before);
+
+    const invalid = await call(writer, 'apply_batch', {
+      project: projectA,
+      label: 'Two calls',
+      calls: [...set, { name: 'removeNode', params: { id: 'nmissing0000' } }],
+    });
+    expect(invalid.isError).toBe(true);
+    expect(invalid.content[0]?.text).toMatch(/call 2/);
+    expect(await saved(projectA)).toEqual(before);
+
+    const stale = await call(writer, 'apply_batch', {
+      project: projectA,
+      label: 'Stale',
+      calls: set,
+      baseVersion: '"0"',
+    });
+    expect(stale.isError).toBe(true);
+
+    const applied = (await call(writer, 'apply_batch', { project: projectA, label: 'New title', calls: set }))
+      .structuredContent;
+    expect(applied).toMatchObject({ status: 'applied', batchId: expect.stringMatching(/^b/) });
+    expect((await saved(projectA)).nodes[heading]?.props.text).toBe('Nouveau titre');
+    expect(await tab.next()).toMatchObject({
+      type: 'changed',
+      by: 'Writer',
+      label: 'Writer: New title',
+      commands: ['updateNodeProps'],
+      version: applied.version,
+    });
+
+    const reverted = (await call(writer, 'revert_batch', { project: projectA, batchId: applied.batchId }))
+      .structuredContent;
+    expect(reverted.status).toBe('reverted');
+    expect((await saved(projectA)).nodes[heading]?.props).toEqual(before.nodes[heading]?.props);
+    expect(
+      (await call(writer, 'revert_batch', { project: projectA, batchId: applied.batchId })).isError,
+    ).toBe(true);
+    await tab.next();
+    await tab.close();
+  });
+
+  it('turns removals and batches over unsaved changes into proposals the designer decides', async () => {
+    const created = (
+      await call(writer, 'apply_batch', {
+        project: projectB,
+        label: 'Add a page',
+        calls: [
+          { name: 'createPage', params: { title: 'Tarifs', slug: 'tarifs', tree: { type: 'container' } } },
+        ],
+      })
+    ).structuredContent;
+    expect(created.status).toBe('applied');
+    const page = (await saved(projectB)).pages.find((p) => p.slug === 'tarifs');
+    expect(page).toBeDefined();
+
+    const removal = (
+      await call(writer, 'apply_batch', {
+        project: projectB,
+        label: 'Remove the page',
+        calls: [{ name: 'removePage', params: { id: page?.id } }],
+      })
+    ).structuredContent;
+    expect(removal).toMatchObject({ status: 'proposed', proposalId: expect.stringMatching(/^r/) });
+    expect((await saved(projectB)).pages.some((p) => p.slug === 'tarifs')).toBe(true);
+    expect((await call(writer, 'get_proposal', { id: removal.proposalId })).structuredContent.state).toBe(
+      'pending',
+    );
+    // Another key does not see it if it does not reach the project.
+    expect((await call(onlyA, 'get_site_outline', { project: projectB })).isError).toBe(true);
+
+    const pending = (await studio(`/api/projects/${projectB}/proposals`)).body as unknown as Json[];
+    expect(pending.map((p) => p.id)).toContain(removal.proposalId);
+    expect(pending[0].lines.length).toBeGreaterThan(0);
+
+    // A tab with unsaved changes: the agent's batch waits, the Studio must save before accepting.
+    const tab = await follow(projectB, 'tabbbbbbbb1');
+    expect((await tab.dirty(true)).body.known).toBe(true);
+    const rename = (
+      await call(writer, 'apply_batch', {
+        project: projectB,
+        label: 'Rename',
+        calls: [
+          {
+            name: 'renameNode',
+            params: {
+              id: Object.keys((await saved(projectB)).nodes)[0],
+              name: 'Hero',
+            },
+          },
+        ],
+      })
+    ).structuredContent;
+    expect(rename).toMatchObject({ status: 'proposed' });
+    expect(rename.why.join(' ')).toMatch(/unsaved/);
+    expect(await tab.next()).toMatchObject({ type: 'proposal', id: rename.proposalId });
+    expect(
+      (await studio(`/api/projects/${projectB}/proposals/${rename.proposalId}`, 'POST', { accept: true }))
+        .status,
+    ).toBe(409);
+    await tab.dirty(false);
+
+    expect(
+      (await studio(`/api/projects/${projectB}/proposals/${removal.proposalId}`, 'POST', { accept: true }))
+        .body,
+    ).toMatchObject({ state: 'accepted' });
+    expect((await saved(projectB)).pages.some((p) => p.slug === 'tarifs')).toBe(false);
+    const accepted = (await call(writer, 'get_proposal', { id: removal.proposalId })).structuredContent;
+    expect(accepted).toMatchObject({ state: 'accepted', batchId: expect.stringMatching(/^b/) });
+
+    expect(
+      (await studio(`/api/projects/${projectB}/proposals/${rename.proposalId}`, 'POST', { accept: false }))
+        .body,
+    ).toMatchObject({ state: 'refused' });
+    expect(
+      (await studio(`/api/projects/${projectB}/proposals/${rename.proposalId}`, 'POST', { accept: true }))
+        .status,
+    ).toBe(404);
+    await tab.close();
+  });
+
+  it('a key that asks for approval proposes every batch; Editor mode refuses design changes', async () => {
+    const careful = (await newKey({ name: 'Careful', permissions: ['read', 'content'], policy: 'propose' }))
+      .secret;
+    const proposed = (
+      await call(careful, 'apply_batch', {
+        project: projectA,
+        label: 'Title',
+        calls: [{ name: 'updateNodeProps', params: { id: heading, props: { text: 'Autre' } } }],
+      })
+    ).structuredContent;
+    expect(proposed.why).toEqual(['the access key asks for approval of every change']);
+    // Its permissions stop design commands.
+    const design = await call(careful, 'preview_batch', {
+      project: projectA,
+      calls: [
+        {
+          name: 'updateNodeStyle',
+          params: { id: heading, breakpoint: 'base', set: { textAlign: 'center' } },
+        },
+      ],
+    });
+    expect(design.isError).toBe(true);
+    expect(design.content[0]?.text).toMatch(/permission/i);
+
+    const fixture = JSON.parse(await readFile(join(repo, 'fixtures/typography.json'), 'utf8'));
+    const editorProject = (await studio('/api/projects', 'POST', fixture)).body.id as string;
+    const current = (await studio(`/api/projects/${editorProject}`)).body;
+    const etag = (await fetch(`${base}/api/projects/${editorProject}`)).headers.get('etag') as string;
+    await fetch(`${base}/api/projects/${editorProject}`, {
+      method: 'PUT',
+      headers: { ...H, 'if-match': etag },
+      body: JSON.stringify({ ...current, editor: { mode: 'editor' } }),
+    });
+    const node = (await call(writer, 'find_nodes', { project: editorProject, type: 'heading', limit: 1 }))
+      .structuredContent.nodes[0].id;
+    const refused = await call(writer, 'preview_batch', {
+      project: editorProject,
+      calls: [
+        { name: 'updateNodeStyle', params: { id: node, breakpoint: 'base', set: { textAlign: 'center' } } },
+      ],
+    });
+    expect(refused.isError).toBe(true);
+    expect(refused.content[0]?.text).toMatch(/Reserved to Design mode/);
+  });
+});

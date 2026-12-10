@@ -31,7 +31,9 @@ import { exportProject } from '../../../packages/export-astro/src/write.ts';
 import { type AiConfig, createAiService } from './ai/service.ts';
 import { type BuildJob, createBuilds, writeZip } from './build.ts';
 import { ContentError, type ContentStore, openContent, type StoredEntry } from './content.ts';
+import { createEvents } from './events.ts';
 import type { Lan } from './lan.ts';
+import { createBatches } from './mcp/batches.ts';
 import { createMcp } from './mcp/index.ts';
 import { createKeyStore, newKeySchema, publicKey, updateSettingsSchema } from './mcp/keys.ts';
 import { type ProjectSummary, ToolError } from './mcp/tools.ts';
@@ -289,13 +291,38 @@ export function createApi(options: ApiOptions) {
       keys: settings.keys.map(publicKey),
     };
   };
+  const events = createEvents();
+  const batches = createBatches(
+    {
+      read: async (id) => {
+        const current = await readSite(id).catch(() => null);
+        if (current === null) throw new ToolError(`No project "${id}". list_projects lists them.`);
+        return { site: JSON.parse(current) as Site, version: etagOf(current) };
+      },
+      write: async (id, site) => {
+        await syncContent(id, site);
+        return writeSite(projectDir(id), site);
+      },
+    },
+    events,
+  );
   const mcp = createMcp({
     keys: mcpKeys,
     active: async () => (await mcpStatus(undefined)).active,
     logFile: join(options.dataDir, 'mcp-log.jsonl'),
     context: (key) => {
       const reaches = (id: string) => key.projects === '*' || key.projects.includes(id);
+      const project = (id: string) => {
+        if (!PROJECT_ID.test(id) || !reaches(id))
+          throw new ToolError(`No project "${id}". list_projects lists them.`);
+        return id;
+      };
       return {
+        permissions: key.permissions,
+        preview: (id, calls) => batches.preview(project(id), calls, key),
+        apply: (id, calls, label, baseVersion) => batches.apply(project(id), calls, label, key, baseVersion),
+        revert: (id, batchId) => batches.revert(project(id), batchId, key),
+        proposal: (id) => batches.proposal(id, reaches),
         listProjects: async () => (await projectList()).filter((p) => reaches(p.id)),
         loadProject: async (id) => {
           // A project out of reach reads as a missing one: the key learns nothing of the others.
@@ -987,12 +1014,42 @@ export function createApi(options: ApiOptions) {
       return true;
     }
 
+    // POST /api/projects/:id/proposals/:pid { accept } — the designer decides on an agent's proposal.
+    const decision = /^\/api\/projects\/(p[a-z0-9]{10})\/proposals\/(r[a-z0-9]{10})$/.exec(url.pathname);
+    if (decision && req.method === 'POST') {
+      const [, id, proposalId] = decision as unknown as [string, string, string];
+      const { accept } = (await jsonBody(req)) as { accept?: unknown };
+      // The tab saves its own changes first: an accepted batch applies to the saved site.
+      if (accept === true && events.dirty(id)) throw new HttpError(409, msg('server.unsaved'));
+      const decided = await batches.decide(id, proposalId, accept === true);
+      if (!decided) throw new HttpError(404, msg('server.proposal'));
+      send(200, { state: decided.state, ...(decided.error && { error: decided.error }) });
+      return true;
+    }
+
     const project = /^\/api\/projects\/([^/]+)(\/[a-z]+)?$/.exec(url.pathname);
     if (project) {
       const id = decodeURIComponent(project[1] as string);
       const dir = projectDir(id);
       const action = `${req.method} ${project[2] ?? ''}`;
 
+      // Agents (ADR-0033, MC-06): the tab follows the project's changes and reports its unsaved ones.
+      if (action === 'GET /events') {
+        await readSite(id);
+        const client = url.searchParams.get('client') ?? '';
+        if (!/^[a-z0-9]{8,32}$/.test(client)) throw new HttpError(400, msg('server.route'));
+        events.subscribe(id, client, req, res);
+        return true;
+      }
+      if (action === 'POST /presence') {
+        const input = (await jsonBody(req)) as { client?: unknown; dirty?: unknown };
+        send(200, { known: events.presence(id, String(input.client), input.dirty === true) });
+        return true;
+      }
+      if (action === 'GET /proposals') {
+        send(200, batches.pending(id));
+        return true;
+      }
       if (action === 'GET ') {
         const current = await readSite(id);
         send(200, JSON.parse(current), { etag: etagOf(current) });

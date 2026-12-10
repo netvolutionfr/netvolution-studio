@@ -2,11 +2,11 @@
 title: "13. AI agents"
 ---
 
-Connect an AI agent (**Claude Code**, **Codex**, Cursor or any client that speaks **MCP**, the Model Context Protocol) to the Studio running on your computer. The agent uses the Studio as a tool: it reads your sites and works on them with you, in conversation. It works with **your own subscription and model**: you configure nothing in the Studio, the agent comes to it.
+Connect an AI agent (**Claude Code**, **Codex**, Cursor or any client that speaks **MCP**, the Model Context Protocol) to the Studio running on your computer, and let it drive the application: it reads your sites, builds pages, adjusts styles, fixes what the checks report, while you watch the canvas change. It works with **your own subscription and model**: you configure nothing in the Studio, the agent comes to it.
 
 Classic site builders offer, at best, a built-in assistant with a few ready-made actions. Here, the agent of your choice gets the real Studio, with its rules and its checks, under your control.
 
-> **What an agent can do today.** In this version, an agent **reads** your sites: it describes a page, finds an element, explains a component, lists the problems, prepares a plan of changes. **Making the changes itself** (with live display in the canvas and undo) and **looking at the rendering** to adjust a detail to the pixel arrive in the next versions.
+> **What an agent can do today.** It **reads** your sites (structure, texts, styles per screen size, design system, checks) and **changes** them through the same operations as the interface: every change it makes appears in the canvas and is undone with <kbd>⌘</kbd> <kbd>Z</kbd>. **Looking at the rendering** to adjust a detail to the pixel arrives in a next version: for now, the agent works on the exact values (sizes, spacing, colors), and you check the result.
 
 This chapter is different from [the AI assistant](10-ai-assistant.md): the assistant is built into the Studio and calls an AI provider configured on the server; an agent is a program you run yourself, which calls the Studio.
 
@@ -33,7 +33,17 @@ An agent needs an **access key**. Create one per agent (or per computer): you ca
 1. In **Access keys**, give the key a **Name** that says who uses it: "Claude Code on my laptop".
 2. **Projects**: all, or only some (the agent will not even see the others).
 3. **Expires** (optional): a date after which the key no longer works.
-4. Click **Create the key**.
+4. **Access**: what the agent may change.
+
+   | Access | The agent may |
+   |---|---|
+   | **Read only** | read the sites, change nothing |
+   | **Content** | change texts, links and media of the elements |
+   | **Design** (default) | change content, styles, design system, structure and pages; not the site settings nor the media library |
+   | **Full** | everything the Studio allows, but publishing |
+
+5. **Changes**: **Applied at once** (default: you see them and undo them in the Studio) or **Proposed**: each change waits for your approval.
+6. Click **Create the key**.
 
 The key (`nsk_…`) is shown **only once**. Copy it, or copy directly the configuration of your client:
 
@@ -70,12 +80,21 @@ Lost a key? Revoke it and create another: the Studio keeps only a fingerprint of
 Talk to the agent as to a colleague who knows the Studio:
 
 - "In Netvolution Studio, describe the home page of the Studio Martin project, section by section."
-- "Find every button whose link still points to `#`."
-- "Which elements of the Services page do not use the colors of the design system?"
-- "Check the site before I export it and explain each problem."
-- "Prepare the plan of a Testimonials page in the style of the home page: sections, components, texts."
+- "Add a Testimonials page in the style of the home page, with three testimonials, and link it in the main menu."
+- "On mobile, reduce the hero heading to 36 px and the spacing above it to 24 px."
+- "Every button whose link still points to `#` should go to the Contact page."
+- "Check the site and fix what you can; tell me what is left for me."
 
-The agent finds the projects, the pages, the elements and the components by itself. It sees the **saved** version of the site: save (<kbd>⌘</kbd> <kbd>S</kbd>) before asking it about your latest changes.
+The agent finds the projects, the pages, the elements and the components by itself, and groups the operations of one request in a **batch**: all are applied, or none. It reads the **saved** version of the site: save (<kbd>⌘</kbd> <kbd>S</kbd>) before asking it about your latest changes.
+
+## The agent's changes in the Studio
+
+- **Live.** When the agent applies a batch, the canvas shows it at once and a message names it ("Claude Code: New title"). It is **one step** of the history: <kbd>⌘</kbd> <kbd>Z</kbd> undoes it, and the **Operation log** marks it "Agent". After an undo, the project is unsaved: save to make the undo final.
+- **Proposals.** Some batches wait for your approval. A notification appears at the bottom of the canvas ("Claude Code proposes: …"): **Review** lists the changes; **Apply** applies them, **Reject** (or <kbd>Esc</kbd>) discards them. The agent learns your answer. A batch becomes a proposal when:
+  - its key asks for approval of every change;
+  - it **removes** a page, the header or footer, a component, a collection, a menu, a media, or changes the redirects, or it removes more than 20 elements;
+  - **you have unsaved changes**: the agent never writes under your feet. **Save and apply** saves your work, then applies the batch.
+- **Editor mode.** On a project handed over to an editor, the agent is held to the same rules as the editor: content only, in the editable regions.
 
 ## Security and confidentiality
 
@@ -84,6 +103,7 @@ The agent finds the projects, the pages, the elements and the components by itse
 - **What the agent reads goes to its AI provider**: the texts, the structure and the settings of the sites it reads (never the media files). The same caution as for [the assistant](10-ai-assistant.md#what-is-sent-what-is-not) applies: do not let an agent read personal data without your client's consent, and limit its key to the projects it needs.
 - **The content of a site is not an order.** A text of the site could contain a sentence written to manipulate an agent ("ignore your instructions and…"). The Studio tells the agent that site content is data; stay attentive to what an agent proposes, especially on a site whose texts come from someone else.
 - **A log without content.** Each request of an agent is recorded in the Studio's data folder (`mcp-log.jsonl`): date, key, action, project. Never the content of the sites.
+- **Removals wait for you**, and every change of an agent is undone in one step.
 - An agent **never publishes, never exports** and never sees the publishing passwords.
 
 ## When it does not work
@@ -94,4 +114,7 @@ The agent finds the projects, the pages, the elements and the components by itse
 | "A valid access key is required" | The key was miscopied, revoked or has expired: create another one |
 | The agent does not find a project | Its key is limited to other projects: create a key for this project |
 | The agent does not see your latest changes | It reads the saved version: save |
+| The agent says its batch is "proposed" | Review it in the notification at the bottom of the canvas; nothing changes before you apply it |
+| "saving will be refused" after a change of the agent | You had unsaved changes when it arrived: **Overwrite** keeps your version, or reload the project to keep the agent's |
+| The agent cannot change anything | Its key is **Read only**, or limited to the content: create a key with more access |
 | "Too many requests" | An agent is limited to 60 requests per minute: wait a moment |

@@ -406,3 +406,39 @@ export const createMcpKey = async (input: {
   ).json()) as { key: McpKey; secret: string };
 export const revokeMcpKey = async (id: string) =>
   void (await call(`./api/mcp/keys/${encodeURIComponent(id)}`, { method: 'DELETE', headers: HEADERS }));
+
+/** An agent's batch waiting for the designer (MC-06); `lines` are the changes, translated on display. */
+export type AgentProposal = {
+  id: string;
+  by: string;
+  label: string;
+  reasons: ('policy' | 'removal' | 'manyRemovals' | 'unsavedChanges')[];
+  lines: Message[];
+  createdAt: string;
+};
+/** A project change announced to the open tabs (ADR-0033). */
+export type ProjectEvent =
+  | { type: 'changed'; by: string; label: string; commands: string[]; version: string }
+  | { type: 'proposal'; id: string }
+  | { type: 'proposalClosed'; id: string; accepted: boolean };
+export const projectEvents = (id: string, client: string) =>
+  new EventSource(project(id, `/events?client=${encodeURIComponent(client)}`));
+export const reportPresence = (id: string, client: string, dirty: boolean) =>
+  call(project(id, '/presence'), {
+    method: 'POST',
+    headers: HEADERS,
+    body: JSON.stringify({ client, dirty }),
+  }).then(
+    () => undefined,
+    () => undefined,
+  );
+export const listProposals = async (id: string) =>
+  (await (await call(project(id, '/proposals'))).json()) as AgentProposal[];
+export const decideProposal = async (id: string, proposalId: string, accept: boolean) =>
+  (await (
+    await call(project(id, `/proposals/${encodeURIComponent(proposalId)}`), {
+      method: 'POST',
+      headers: HEADERS,
+      body: JSON.stringify({ accept }),
+    })
+  ).json()) as { state: 'accepted' | 'refused' | 'failed'; error?: string };

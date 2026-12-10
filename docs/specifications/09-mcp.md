@@ -3,7 +3,7 @@
 **Document:** `docs/specifications/09-mcp.md`
 **Version:** 1.1 (decisions of §8)
 **Depends on:** `03-creative-studio.md` (CS-08 to CS-11), `07-editor-mode.md`, `08-content-collections.md`, ADR-0013 (catalog, batches, log), ADR-0014 (AI providers), ADR-0028 (desktop application)
-**Decision:** [ADR-0033](../architecture/adr/ADR-0033-mcp-server.md) (accepted) · **In progress (MCP-A delivered)**
+**Decision:** [ADR-0033](../architecture/adr/ADR-0033-mcp-server.md) (accepted) · **In progress (MCP-A and MCP-B delivered)**
 
 ## 1. Starting point
 
@@ -70,14 +70,15 @@
 - `preview_batch(project, calls, label)`: dry run. Returns the diff (ADR-0013) as structured data and readable sentences, or the index and reason of the first refused call. Nothing changes.
 - `apply_batch(project, calls, label, baseVersion?)`: applies the batch with the key's policy. Returns the new version, the ids created, the diff. With `baseVersion`, refused if the site changed meanwhile.
 - `revert_batch(project, batchId)`: restores the site as it was before an MCP batch, if no later change touched it; otherwise refused with the reason.
-- `calls` is typed as the union of the schemas of the commands the key may use: the client sees the parameters of each command.
-- The commands offered are those of the catalog filtered by the key's permissions.
+- `calls` are `{ name, params }`. `describe_command` lists the commands the key may use and gives the parameters of one (JSON Schema): the union of every schema (about 105 KB) would weigh on every session of the agent.
+- The commands offered are those of the catalog filtered by the key's permissions; `addAsset` waits for the media import (MC-07).
+- `get_proposal(id)`: pending, accepted (new version, `batchId`, ids created), refused, or failed (with the reason).
 
 ### MC-06 — Proposals and the open Studio
 
-- **Live.** After an applied batch, the tabs showing the project receive an event (calls, generated ids, previous and new version) and replay it as **one history entry** labelled with the key name. Undo in the Studio undoes it.
-- **Conflict.** A tab that is not on the version the batch started from (unsaved local changes are not a conflict: the replay applies on top of them; a failed replay is) shows the conflict and offers to reload, never a silent merge.
-- **Proposals.** A batch waiting for approval appears in the Studio with its diff and the key name; Accept applies it (with a fresh check), Refuse discards it. The agent learns the outcome through `get_proposal(id)`.
+- **Live.** After an applied batch, the tabs showing the project receive an event (`GET /api/projects/:id/events`, server-sent events) and take the saved version as **one history entry** labelled with the key name and the batch label. Undo in the Studio undoes it (the project is then unsaved).
+- **Unsaved changes.** Each tab reports whether it holds unsaved changes (`POST /api/projects/:id/presence`). While one does, an agent's batch becomes a proposal (reason `unsavedChanges`): nothing is written under the designer's feet. A tab that still receives a change while it has unsaved ones (a race) shows the usual save conflict, never a silent merge.
+- **Proposals.** A batch waiting for approval appears in the Studio as a notification, then a review with its changes, the key name and the reasons; **Apply** (or **Save and apply**) checks it again on the saved site and applies it, **Reject** discards it. The agent learns the outcome through `get_proposal(id)`. Proposals and undo points (`revert_batch`) live in memory while the Studio runs.
 - Without an open Studio, applied batches go to the file and the next opening shows them in the operation log.
 
 ### MC-07 — Content and media (batch MCP-D)
@@ -110,7 +111,7 @@
 | Batch | Content | Demonstration |
 |-------|---------|---------------|
 | **MCP-A** (delivered) | Endpoint, settings, access keys, reading tools (MC-01, MC-02, MC-04), log (MC-09), guide chapter. Keys are read-only: permissions and policy are chosen in the Studio from MCP-B | Claude Code connected with a *Read only* key describes the demonstration site |
-| **MCP-B** | `preview_batch`, `apply_batch`, `revert_batch`, rules MC-03, project event channel, live replay and proposals (MC-05, MC-06) | the agent adds a section to a page open in the Studio; the designer sees it appear and undoes it |
+| **MCP-B** (delivered) | `describe_command`, `preview_batch`, `apply_batch`, `revert_batch`, `get_proposal`, rules MC-03, project event channel, live display and proposals (MC-05, MC-06), access presets and approval policy of the keys | the agent adds a section to a page open in the Studio; the designer sees it appear and undoes it |
 | **MCP-C** | `render`, `measure` (MC-08), after measuring startup time and memory of the headless browser | the agent corrects a spacing at 375 px and shows the before/after |
 | **MCP-D** | Collection entries and media import (MC-07) | the agent adds three events to the catalog demonstration |
 
@@ -124,7 +125,7 @@ Each batch updates the guide (both languages) and keeps `npm run check`, the dem
 - A batch with an invalid call changes nothing and returns its index; a valid batch is one history entry, undoable in the Studio.
 - `removePage` with an `apply` key creates a proposal; nothing is removed before acceptance.
 - On a project in Editor mode, a `design` call is refused by the Editor Core.
-- Replaying an MCP batch in an open tab produces the same site as on the server (same ids).
+- An applied batch reaches an open tab as one history entry, undone by ⌘Z; with unsaved changes in the tab, it becomes a proposal and accepting it saves first.
 - The MCP log contains no text of the site (checked by a test, like the AI log).
 - No key, hash or MCP setting in an export (checked by a test).
 
