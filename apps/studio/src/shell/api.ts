@@ -387,10 +387,12 @@ export type McpStatus = {
   reason: 'portBusy' | 'restart' | null;
   url: string;
   desktop: boolean;
+  /** Agents may open Chrome in the background to look at the pages (MC-08). */
+  browser: boolean;
   keys: McpKey[];
 };
 export const mcpStatus = async () => (await (await call('./api/mcp')).json()) as McpStatus;
-export const updateMcp = async (patch: { enabled?: boolean; port?: number }) =>
+export const updateMcp = async (patch: { enabled?: boolean; port?: number; browser?: boolean }) =>
   (await (
     await call('./api/mcp', { method: 'PUT', headers: HEADERS, body: JSON.stringify(patch) })
   ).json()) as McpStatus;
@@ -420,7 +422,8 @@ export type AgentProposal = {
 export type ProjectEvent =
   | { type: 'changed'; by: string; label: string; commands: string[]; version: string }
   | { type: 'proposal'; id: string }
-  | { type: 'proposalClosed'; id: string; accepted: boolean };
+  | { type: 'proposalClosed'; id: string; accepted: boolean }
+  | { type: 'browserRequest'; by: string };
 export const projectEvents = (id: string, client: string) =>
   new EventSource(project(id, `/events?client=${encodeURIComponent(client)}`));
 export const reportPresence = (id: string, client: string, dirty: boolean) =>

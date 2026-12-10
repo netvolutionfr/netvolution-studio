@@ -10,8 +10,10 @@ import {
   styleDeclsSchema,
   tm,
 } from '@ns/core';
+import type { Page } from 'playwright-core';
 import { z } from 'zod';
 import { commandList, describeCommand } from './batches.ts';
+import { MAX_HEIGHT, measureScript } from './browser.ts';
 import type { KeyPermission } from './keys.ts';
 
 export type ProjectSummary = { id: string; name: string; mode: string; pages: number; updatedAt: string };
@@ -29,11 +31,40 @@ export type ToolContext = {
   apply(project: string, calls: Call[], label: string, baseVersion?: string): Promise<unknown>;
   revert(project: string, batchId: string): Promise<unknown>;
   proposal(id: string): unknown;
+  /**
+   * Seeing the result (MC-08): the page of the saved site, or of the site with `calls` applied, open in
+   * the headless browser at `width`×`height`. Refused until the user allowed the browser.
+   */
+  withPage<T>(
+    project: string,
+    view: { page?: string | undefined; calls?: Call[] | undefined; width: number; height: number },
+    work: (page: Page, info: { version: string; pageId: string }) => Promise<T>,
+  ): Promise<T>;
 };
 type Call = { name: string; params: unknown };
 
 /** A failure the agent can act on: returned as a tool result with `isError`, not a protocol error. */
 export class ToolError extends Error {}
+
+/** A result with images (MC-08): sent as MCP image content, `info` as text and structured content. */
+export class ToolMedia {
+  readonly info: Record<string, unknown>;
+  readonly images: { data: string; mimeType: 'image/png' | 'image/jpeg' }[];
+  constructor(info: ToolMedia['info'], images: ToolMedia['images']) {
+    this.info = info;
+    this.images = images;
+  }
+}
+
+/** A page by id or address (slug, "" for the home page); the home page when absent. */
+export function findPage(site: Site, page: string | undefined) {
+  const found =
+    page === undefined
+      ? site.pages.find((p) => p.id === site.settings.homePageId)
+      : site.pages.find((p) => p.id === page || p.slug === page.replace(/^\/+|\/+$/g, ''));
+  if (!found) throw new ToolError(`No page "${page}". get_site_outline lists the pages.`);
+  return found;
+}
 
 type Tool<S extends z.ZodObject = z.ZodObject> = {
   name: string;
@@ -177,14 +208,7 @@ export const TOOLS: Tool[] = [
     run: async ({ project, page, nodeId, depth = 50 }, ctx) => {
       const { site, version } = await ctx.loadProject(project);
       let root = nodeId;
-      if (!root) {
-        const found =
-          page === undefined
-            ? site.pages.find((p) => p.id === site.settings.homePageId)
-            : site.pages.find((p) => p.id === page || p.slug === page.replace(/^\/+|\/+$/g, ''));
-        if (!found) throw new ToolError(`No page "${page}". get_site_outline lists the pages.`);
-        root = found.rootId;
-      }
+      if (!root) root = findPage(site, page).rootId;
       if (!site.nodes[root]) throw new ToolError(`No node "${root}".`);
       return { version, root: subtree(site, root, depth) };
     },
@@ -351,6 +375,89 @@ TOOLS.push(
     permission: 'write',
     input: z.object({ id: z.string() }),
     run: async ({ id }, ctx) => ctx.proposal(id),
+  }),
+);
+
+const viewArgs = {
+  project: projectArg,
+  page: z
+    .string()
+    .optional()
+    .describe('Page id or address (slug, "" for the home page); default: the home page.'),
+  width: z
+    .number()
+    .int()
+    .min(320)
+    .max(2560)
+    .optional()
+    .describe('Viewport width in CSS pixels (default 1280). The breakpoints apply below their maxWidth.'),
+  calls: callsArg
+    .optional()
+    .describe('A batch to apply before looking, without saving it (needs write access).'),
+};
+const PNG_LIMIT = 1_500_000;
+
+TOOLS.push(
+  tool({
+    name: 'render',
+    description:
+      "Screenshot of a page as published (the same rendering as the Studio canvas and the export), at a viewport width, or of one element (`nodeId`). With `calls`, shows the result of a batch before applying it. Needs Chrome or Edge on the computer and the designer's permission (asked by the Studio on the first call).",
+    permission: 'read',
+    input: z.object({
+      ...viewArgs,
+      nodeId: z.string().optional().describe('Only this element.'),
+      fullPage: z
+        .boolean()
+        .optional()
+        .describe(`The whole page height (at most ${MAX_HEIGHT} px) instead of the first screen.`),
+      height: z.number().int().min(200).max(2000).optional().describe('Viewport height (default 900).'),
+    }),
+    run: async ({ project, page, width = 1280, height = 900, calls, nodeId, fullPage }, ctx) =>
+      ctx.withPage(project, { page, calls, width, height }, async (p, info) => {
+        const element = nodeId ? p.locator(`.ns-${nodeId}`).first() : null;
+        if (element && !(await element.count()))
+          throw new ToolError(`Element "${nodeId}" is not on this page (or not rendered at this width).`);
+        const total = await p.evaluate(() => document.documentElement.scrollHeight);
+        const clip = fullPage ? { x: 0, y: 0, width, height: Math.min(total, MAX_HEIGHT) } : undefined;
+        const shoot = (type: 'png' | 'jpeg') => {
+          const options = { type, ...(type === 'jpeg' && { quality: 80 }) } as const;
+          return element
+            ? element.screenshot(options)
+            : p.screenshot({ ...options, ...(clip && { clip, fullPage: true }) });
+        };
+        let image = await shoot('png');
+        let mimeType: 'image/png' | 'image/jpeg' = 'image/png';
+        if (image.length > PNG_LIMIT) {
+          image = await shoot('jpeg');
+          mimeType = 'image/jpeg';
+        }
+        return new ToolMedia(
+          {
+            ...info,
+            width,
+            ...(nodeId ? { nodeId } : { height: clip?.height ?? height, pageHeight: total }),
+            ...(calls && { simulated: true }),
+          },
+          [{ data: image.toString('base64'), mimeType }],
+        );
+      }),
+  }),
+  tool({
+    name: 'measure',
+    description:
+      'Measures elements of a rendered page at a viewport width: box (x, y, width, height in CSS pixels, from the top of the page), margins, paddings, and computed display, font, line height, letter spacing, alignment, colors, radius and gap. Use it to check a change to the pixel, before (with `calls`) or after applying it.',
+    permission: 'read',
+    input: z.object({
+      ...viewArgs,
+      nodeIds: z.array(z.string()).min(1).max(50),
+    }),
+    run: async ({ project, page, width = 1280, calls, nodeIds }, ctx) =>
+      ctx.withPage(project, { page, calls, width, height: 900 }, async (p, info) => ({
+        ...info,
+        width,
+        ...(calls && { simulated: true }),
+        elements: await p.evaluate(measureScript, nodeIds),
+      })),
   }),
 );
 

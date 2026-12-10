@@ -1,8 +1,8 @@
 import { registry } from '@ns/components';
 import { loadSite, t } from '@ns/core';
-import { Bot } from 'lucide-react';
+import { Bot, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Button } from '../ui/index.ts';
+import { Button, IconButton } from '../ui/index.ts';
 import {
   type AgentProposal,
   ApiError,
@@ -12,6 +12,7 @@ import {
   type ProjectEvent,
   projectEvents,
   reportPresence,
+  updateMcp,
 } from './api.ts';
 import { getSession, save, setSession } from './persistence.ts';
 import { ReviewDialog } from './Review.tsx';
@@ -30,6 +31,8 @@ export function AgentSync() {
   const [proposals, setProposals] = useState<AgentProposal[]>([]);
   const [reviewing, setReviewing] = useState<AgentProposal | null>(null);
   const accepted = useRef(false);
+  /** An agent asked to look at the pages, not allowed yet (MC-08): its name. */
+  const [asking, setAsking] = useState<string | null>(null);
 
   const refresh = useCallback(() => listProposals(id).then(setProposals, () => undefined), [id]);
 
@@ -60,6 +63,7 @@ export function AgentSync() {
     source.onmessage = (e: MessageEvent<string>) => {
       const event = JSON.parse(e.data) as ProjectEvent;
       if (event.type === 'changed') void follow(event).catch(() => undefined);
+      else if (event.type === 'browserRequest') setAsking(event.by);
       else void refresh();
     };
     return () => source.close();
@@ -89,6 +93,32 @@ export function AgentSync() {
   const next = proposals.find((p) => p.id !== reviewing?.id);
   return (
     <>
+      {asking && (
+        <div className="toasts toasts-agents">
+          <div className="toast" role="status">
+            <Bot aria-hidden="true" size={16} />
+            <span className="toast-text">{t('agents.browserRequest', { by: asking })}</span>
+            <Button
+              size="sm"
+              onClick={() => {
+                setAsking(null);
+                updateMcp({ browser: true }).catch((e: unknown) =>
+                  setSession({ error: { message: String(e), conflict: false } }),
+                );
+              }}
+            >
+              {t('agents.allow')}
+            </Button>
+            <IconButton
+              size="sm"
+              variant="ghost"
+              icon={X}
+              label={t('agents.close')}
+              onClick={() => setAsking(null)}
+            />
+          </div>
+        </div>
+      )}
       {next && !reviewing && (
         <div className="toasts toasts-agents">
           <div className="toast" role="status">

@@ -34,9 +34,10 @@ import { ContentError, type ContentStore, openContent, type StoredEntry } from '
 import { createEvents } from './events.ts';
 import type { Lan } from './lan.ts';
 import { createBatches } from './mcp/batches.ts';
+import { createBrowser, NoBrowser } from './mcp/browser.ts';
 import { createMcp } from './mcp/index.ts';
 import { createKeyStore, newKeySchema, publicKey, updateSettingsSchema } from './mcp/keys.ts';
-import { type ProjectSummary, ToolError } from './mcp/tools.ts';
+import { findPage, type ProjectSummary, ToolError } from './mcp/tools.ts';
 import { checkSvg, cleanName, EXT_TYPE, guessFont, MAX_UPLOAD, MEDIA_FILE, MEDIA_TYPES } from './media.ts';
 import {
   checkTarget,
@@ -83,7 +84,12 @@ export type ApiOptions = {
    * unavailable. `listenPort`: the desktop application, whose endpoint lives on the fixed port of the
    * settings only (`portBusy`: that port was taken at launch).
    */
-  mcp?: { listenPort?: number; portBusy?: boolean };
+  mcp?: {
+    listenPort?: number;
+    portBusy?: boolean;
+    /** A Chromium-based browser to use for render and measure; default: the installed Chrome or Edge. */
+    browserPath?: string;
+  };
 };
 
 type PublishJob = {
@@ -288,6 +294,7 @@ export function createApi(options: ApiOptions) {
       url:
         fixed === undefined ? `http://${host ?? '127.0.0.1'}/mcp` : `http://127.0.0.1:${settings.port}/mcp`,
       desktop: fixed !== undefined,
+      browser: settings.browser,
       keys: settings.keys.map(publicKey),
     };
   };
@@ -306,11 +313,12 @@ export function createApi(options: ApiOptions) {
     },
     events,
   );
+  const browser = createBrowser({ executablePath: options.mcp?.browserPath });
   const mcp = createMcp({
     keys: mcpKeys,
     active: async () => (await mcpStatus(undefined)).active,
     logFile: join(options.dataDir, 'mcp-log.jsonl'),
-    context: (key) => {
+    context: (key, base) => {
       const reaches = (id: string) => key.projects === '*' || key.projects.includes(id);
       const project = (id: string) => {
         if (!PROJECT_ID.test(id) || !reaches(id))
@@ -323,6 +331,32 @@ export function createApi(options: ApiOptions) {
         apply: (id, calls, label, baseVersion) => batches.apply(project(id), calls, label, key, baseVersion),
         revert: (id, batchId) => batches.revert(project(id), batchId, key),
         proposal: (id) => batches.proposal(id, reaches),
+        withPage: async (id, view, work) => {
+          project(id);
+          // The user decides before a browser opens (MC-08): the open Studio asks them.
+          if (!(await mcpKeys.read()).browser) {
+            events.emit(id, { type: 'browserRequest', by: key.name });
+            throw new ToolError(
+              'The designer has not allowed agents to open a browser to look at the pages. The Studio now asks them (or: Studio > AI agents > "Allow agents to look at the pages"); retry once they agree.',
+            );
+          }
+          const { site, version } = view.calls
+            ? await batches.simulate(id, view.calls, key)
+            : await batches.read(id);
+          const pageId = findPage(site, view.page).id;
+          try {
+            return await browser.withPage(
+              { base, site, pageId, width: view.width, height: view.height },
+              (page) => work(page, { version, pageId }),
+            );
+          } catch (e) {
+            if (e instanceof NoBrowser)
+              throw new ToolError(
+                'No Google Chrome or Microsoft Edge found on this computer: render and measure need one. Ask the designer to install Chrome.',
+              );
+            throw e;
+          }
+        },
         listProjects: async () => (await projectList()).filter((p) => reaches(p.id)),
         loadProject: async (id) => {
           // A project out of reach reads as a missing one: the key learns nothing of the others.

@@ -130,6 +130,13 @@ export function createBatches(store: ProjectStore, events: Events) {
   }
 
   return {
+    read: (projectId: string) => store.read(projectId),
+    /** The site with a batch applied, not saved (render and measure before applying, MC-08). */
+    simulate: async (projectId: string, calls: Call[], key: McpKey) => {
+      const { site, version } = await store.read(projectId);
+      return { site: check(site, calls, writePermissions(key)).site, version };
+    },
+
     preview: async (projectId: string, calls: Call[], key: McpKey) => {
       const { site, version } = await store.read(projectId);
       return { version, ...report(check(site, calls, writePermissions(key))) };

@@ -1927,6 +1927,10 @@
       "full": "full",
       "custom": "custom"
     },
-    "approval": "with approval"
+    "approval": "with approval",
+    "browser": "Allow agents to look at the pages",
+    "browserHint": "An agent then sees and measures the pages as published, to adjust a detail to the pixel. The Studio opens Google Chrome (or Microsoft Edge) in the background, invisible, with its own empty profile: never your tabs, accounts or history. It shows only the pages of your sites.",
+    "browserRequest": "{{by}} asks to look at the pages (opens Chrome in the background)",
+    "allow": "Allow"
   }
 }

@@ -1535,6 +1535,89 @@ await check('CO-05 : page de fiche, fiche affichée, lien vers une fiche', async
   );
 });
 
+await check('MCP (09-mcp) : un agent modifie le projet ouvert, voit et mesure le rendu', async () => {
+  // Un Studio avec MCP, comme l’application de bureau ; le navigateur des agents est celui de Playwright.
+  const agentsApi = createApi({
+    dataDir: join(work, 'agents'),
+    exportsDir: join(work, 'agents-exports'),
+    mcp: { browserPath: chromium.executablePath() },
+  });
+  const studio = await serve(join(repo, 'apps/studio/dist'), { middleware: agentsApi });
+  try {
+    const H = { 'x-ns-request': '1', 'content-type': 'application/json' };
+    const post = async (path: string, body: unknown, method = 'POST') =>
+      (await fetch(`${studio.url}${path}`, { method, headers: H, body: JSON.stringify(body) })).json();
+    await post('/api/mcp', { enabled: true, browser: true }, 'PUT');
+    const { secret } = await post('/api/mcp/keys', {
+      name: 'Claude Code',
+      projects: '*',
+      permissions: ['read', 'content', 'design', 'structure', 'pages'],
+      policy: 'apply',
+    });
+    const { id } = await post(
+      '/api/projects',
+      JSON.parse(await readFile(join(repo, 'fixtures/typography.json'), 'utf8')),
+    );
+    let n = 1;
+    const tool = async (name: string, args: Record<string, unknown>) => {
+      const res = await fetch(`${studio.url}/mcp`, {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${secret}`,
+          'content-type': 'application/json',
+          'mcp-protocol-version': '2025-11-25',
+        },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: n++,
+          method: 'tools/call',
+          params: { name, arguments: args },
+        }),
+      });
+      const result = (await res.json()).result;
+      expect(!result.isError, `${name} : ${result.content.at(-1)?.text}`);
+      // biome-ignore lint/suspicious/noExplicitAny: tool answers of several shapes, checked below.
+      return result as { content: { type: string; data?: string }[]; structuredContent: Record<string, any> };
+    };
+
+    const tab = await browser.newPage({ locale: 'fr-FR', viewport: { width: 1400, height: 900 } });
+    tab.on('pageerror', (e) => errors.push(e.message));
+    await tab.goto(`${studio.url}/#/p/${id}`);
+    await tab.locator('.pages').waitFor();
+    const canvas = tab.frameLocator('iframe').first();
+    await canvas.getByText('Typographie').first().waitFor();
+    const applied = await tool('apply_batch', {
+      project: id,
+      label: 'Nouveau titre',
+      calls: [{ name: 'updateNodeProps', params: { id: 'nh1000001', props: { text: 'Titre de l’agent' } } }],
+    });
+    expect(applied.structuredContent.status === 'applied', JSON.stringify(applied.structuredContent));
+    await canvas.getByText('Titre de l’agent').waitFor({ timeout: 5000 });
+    await tab.keyboard.press('ControlOrMeta+z');
+    await eventually(() => canvas.getByText('Titre de l’agent').count(), 0, 'annulé par ⌘Z');
+    await tab.close();
+
+    // Le rendu tel que publié : une image, et des mesures qui suivent les points de rupture.
+    const shot = await tool('render', { project: id, width: 375 });
+    expect(shot.content[0]?.type === 'image' && (shot.content[0].data?.length ?? 0) > 5000, 'capture PNG');
+    const size = async (width: number, calls?: unknown[]) =>
+      (await tool('measure', { project: id, width, nodeIds: ['nh1000001'], ...(calls && { calls }) }))
+        .structuredContent.elements[0].style.fontSize;
+    expect((await size(375)) === '32px', 'titre à 375 px');
+    expect((await size(1280)) === '56px', 'titre à 1280 px');
+    const bigger = [
+      {
+        name: 'updateNodeStyle',
+        params: { id: 'nh1000001', breakpoint: 'base', set: { fontSize: { value: 64, unit: 'px' } } },
+      },
+    ];
+    expect((await size(1280, bigger)) === '64px', 'lot simulé, non enregistré');
+    expect((await size(1280)) === '56px', 'le site enregistré est inchangé');
+  } finally {
+    studio.server.close();
+  }
+});
+
 await check('Aucune erreur dans la console (hors échecs réseau provoqués par les tests)', async () => {
   const expected = /ERR_FAILED|status of 409|status of 412|status of 415|status of 422/;
   const unexpected = errors.filter((e) => !expected.test(e));

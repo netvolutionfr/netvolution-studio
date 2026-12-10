@@ -202,6 +202,8 @@ describe('protocol', () => {
       'get_tokens',
       'list_media',
       'check_site',
+      'render',
+      'measure',
     ]);
     expect(
       body.result.tools.every((t: Json) => t.annotations.readOnlyHint && t.inputSchema.type === 'object'),
@@ -531,5 +533,33 @@ describe('writing tools (MC-03, MC-05, MC-06)', () => {
     });
     expect(refused.isError).toBe(true);
     expect(refused.content[0]?.text).toMatch(/Reserved to Design mode/);
+  });
+});
+
+describe('seeing the result (MC-08)', () => {
+  it('asks the designer before any browser opens', async () => {
+    const tab = await (async () => {
+      const res = await fetch(`${base}/api/projects/${projectA}/events?client=seeing0001`);
+      return (res.body as ReadableStream<Uint8Array>).getReader();
+    })();
+    const refused = await call(full, 'render', { project: projectA, width: 375 });
+    expect(refused.isError).toBe(true);
+    expect(refused.content[0]?.text).toMatch(/not allowed agents to open a browser/);
+    let text = '';
+    while (!text.includes('browserRequest')) text += new TextDecoder().decode((await tab.read()).value);
+    expect(text).toContain('"by":"Claude Code"');
+    await tab.cancel();
+    // Someone else's project: refused before the authorization is even checked.
+    expect((await call(onlyA, 'measure', { project: projectB, nodeIds: ['x'] })).isError).toBe(true);
+    // Without write access, no simulated batch.
+    await studio('/api/mcp', 'PUT', { browser: true });
+    expect((await studio('/api/mcp')).body.browser).toBe(true);
+    const simulated = await call(full, 'measure', {
+      project: projectA,
+      nodeIds: ['x'],
+      calls: [{ name: 'updateNodeProps', params: { id: 'x', props: {} } }],
+    });
+    expect(simulated.isError).toBe(true);
+    await studio('/api/mcp', 'PUT', { browser: false });
   });
 });

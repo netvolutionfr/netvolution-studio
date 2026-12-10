@@ -5,7 +5,7 @@
 import { appendFile } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { KeyStore, McpKey } from './keys.ts';
-import { describeTool, type ToolContext, ToolError, toolsFor } from './tools.ts';
+import { describeTool, type ToolContext, ToolError, ToolMedia, toolsFor } from './tools.ts';
 
 const MODERN = '2026-07-28';
 const LEGACY = ['2025-11-25', '2025-06-18', '2025-03-26'];
@@ -39,8 +39,8 @@ export type McpOptions = {
   keys: KeyStore;
   /** Whether the endpoint is on (enabled, and on its port in the desktop application). */
   active(): Promise<boolean>;
-  /** Tool context bound to a key: only its projects. */
-  context(key: McpKey): ToolContext;
+  /** Tool context bound to a key (only its projects) and to this server's origin on the loopback. */
+  context(key: McpKey, base: string): ToolContext;
   /** `<dataDir>/mcp-log.jsonl`: one line per request, never parameters or content (MC-09). */
   logFile: string;
 };
@@ -171,10 +171,10 @@ export function createMcp(options: McpOptions) {
       const tool = toolsFor(key.permissions).find((t) => t.name === params.name);
       if (!tool) return { ...ok({}), body: rpcError(id, -32602, `Unknown tool: ${String(params.name)}`) };
       const parsed = tool.input.safeParse(params.arguments ?? {});
-      const result = (text: string, isError: boolean, structured?: unknown) =>
+      const result = (text: string, isError: boolean, structured?: unknown, before: unknown[] = []) =>
         ({
           ...ok({
-            content: [{ type: 'text', text }],
+            content: [...before, { type: 'text', text }],
             ...(structured !== undefined && { structuredContent: structured }),
             ...(isError && { isError: true }),
           }),
@@ -190,7 +190,19 @@ export function createMcp(options: McpOptions) {
           true,
         );
       try {
-        const value = await tool.run(parsed.data, options.context(key));
+        const local = req.socket.localAddress === '::1' ? '[::1]' : '127.0.0.1';
+        const value = await tool.run(
+          parsed.data,
+          options.context(key, `http://${local}:${req.socket.localPort}`),
+        );
+        // Images first, then what they show (MC-08).
+        if (value instanceof ToolMedia)
+          return result(
+            JSON.stringify(value.info),
+            false,
+            value.info,
+            value.images.map((i) => ({ type: 'image', data: i.data, mimeType: i.mimeType })),
+          );
         const text = JSON.stringify(value);
         if (text.length > MAX_ANSWER)
           return result(

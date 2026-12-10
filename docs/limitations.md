@@ -93,9 +93,10 @@
 - **No automatic update**. macOS is signed and notarized; Windows and Linux are not signed, and not tried yet.
 - **Device preview**: view only (no selection or editing from the phone), over HTTP on the local network with a token. The phone must be on the same Wi-Fi as the computer. Reloading the Studio interrupts the live updates until the dialog is reopened.
 
-## AI agents through MCP (ADR-0033, 09-mcp.md, batches MCP-A and MCP-B)
+## AI agents through MCP (ADR-0033, 09-mcp.md, batches MCP-A to MCP-C)
 
-- **Reading and writing** through the command catalog; render and measures (MCP-C), media import and collection entries (MCP-D) come next. `addAsset` is not offered to agents.
+- **Reading, writing, render and measures**; media import and collection entries (MCP-D) come next. `addAsset` is not offered to agents.
+- **Render and measures** need Google Chrome or Microsoft Edge installed (no browser is bundled) and the user's authorization. They show the Studio preview: the same rendering as the canvas, not the Astro build (the fidelity bench keeps the two aligned). Resources outside the Studio (an external video, a font from another site) are blocked, so they are missing from the images. The browser takes several hundred MB while open (closed after 5 idle minutes).
 - **Local only**, while the Studio runs: never the hosted container, never the local network. In the desktop application, the fixed port takes effect after a restart; if it is taken, MCP stays off until another port is chosen.
 - **Saved version**: an agent reads and writes `site.json`. While a tab holds unsaved changes, its batches become proposals. A change arriving in a tab that became dirty meanwhile (a race) ends in the usual save conflict.
 - **In memory**: proposals, undo points of `revert_batch` (50 at most) and the request counter (60 per minute per key) are lost when the server stops. `revert_batch` refuses once the site changed after the batch.

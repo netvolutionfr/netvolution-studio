@@ -6,7 +6,7 @@ Connect an AI agent (**Claude Code**, **Codex**, Cursor or any client that speak
 
 Classic site builders offer, at best, a built-in assistant with a few ready-made actions. Here, the agent of your choice gets the real Studio, with its rules and its checks, under your control.
 
-> **What an agent can do today.** It **reads** your sites (structure, texts, styles per screen size, design system, checks) and **changes** them through the same operations as the interface: every change it makes appears in the canvas and is undone with <kbd>⌘</kbd> <kbd>Z</kbd>. **Looking at the rendering** to adjust a detail to the pixel arrives in a next version: for now, the agent works on the exact values (sizes, spacing, colors), and you check the result.
+> **What an agent can do today.** It **reads** your sites (structure, texts, styles per screen size, design system, checks) and **changes** them through the same operations as the interface: every change it makes appears in the canvas and is undone with <kbd>⌘</kbd> <kbd>Z</kbd>. If you allow it, it also **looks at the pages** and **measures** them at any screen width, to adjust a detail to the pixel.
 
 This chapter is different from [the AI assistant](10-ai-assistant.md): the assistant is built into the Studio and calls an AI provider configured on the server; an agent is a program you run yourself, which calls the Studio.
 
@@ -84,6 +84,7 @@ Talk to the agent as to a colleague who knows the Studio:
 - "On mobile, reduce the hero heading to 36 px and the spacing above it to 24 px."
 - "Every button whose link still points to `#` should go to the Contact page."
 - "Check the site and fix what you can; tell me what is left for me."
+- "Look at the home page at 375 px: does anything overflow? Fix it and show me the before and after."
 
 The agent finds the projects, the pages, the elements and the components by itself, and groups the operations of one request in a **batch**: all are applied, or none. It reads the **saved** version of the site: save (<kbd>⌘</kbd> <kbd>S</kbd>) before asking it about your latest changes.
 
@@ -96,6 +97,17 @@ The agent finds the projects, the pages, the elements and the components by itse
   - **you have unsaved changes**: the agent never writes under your feet. **Save and apply** saves your work, then applies the batch.
 - **Editor mode.** On a project handed over to an editor, the agent is held to the same rules as the editor: content only, in the editable regions.
 
+## Letting the agent see the pages
+
+To check its work, an agent can **look at a page** (an image, at the screen width of its choice, or of one element) and **measure** elements: position, size, spacing, font, colors, as the browser computes them. It can also look at a change **before applying it**. That is what makes "move this title up 4 px on tablets" checkable to the pixel.
+
+For this, the Studio opens **Google Chrome** (or Microsoft Edge) **in the background**: no window appears.
+
+- **You decide.** The first time an agent asks, the open project shows a notification "Claude Code asks to look at the pages": **Allow**, or close it. The setting is also in the **AI agents** window: **Allow agents to look at the pages**. Untick it at any time.
+- **A browser of its own.** Chrome starts with an empty profile, separate from yours: never your tabs, accounts, passwords or history. It shows only the pages of your sites, as published, and blocks everything else.
+- **Chrome is needed.** Without Chrome or Edge on the computer, the agent says it cannot see the pages; everything else works.
+- It takes some memory while it is open (several hundred MB), and closes after 5 minutes without a request.
+
 ## Security and confidentiality
 
 - **Local only.** The Studio accepts agents only from your own computer, never from the network nor from a web page.
@@ -104,6 +116,7 @@ The agent finds the projects, the pages, the elements and the components by itse
 - **The content of a site is not an order.** A text of the site could contain a sentence written to manipulate an agent ("ignore your instructions and…"). The Studio tells the agent that site content is data; stay attentive to what an agent proposes, especially on a site whose texts come from someone else.
 - **A log without content.** Each request of an agent is recorded in the Studio's data folder (`mcp-log.jsonl`): date, key, action, project. Never the content of the sites.
 - **Removals wait for you**, and every change of an agent is undone in one step.
+- **No browser without your consent**, and never your own Chrome profile (see above).
 - An agent **never publishes, never exports** and never sees the publishing passwords.
 
 ## When it does not work
@@ -117,4 +130,6 @@ The agent finds the projects, the pages, the elements and the components by itse
 | The agent says its batch is "proposed" | Review it in the notification at the bottom of the canvas; nothing changes before you apply it |
 | "saving will be refused" after a change of the agent | You had unsaved changes when it arrived: **Overwrite** keeps your version, or reload the project to keep the agent's |
 | The agent cannot change anything | Its key is **Read only**, or limited to the content: create a key with more access |
+| The agent says it is not allowed to look at the pages | Click **Allow** in the notification, or tick **Allow agents to look at the pages** in **AI agents** |
+| The agent finds no Chrome | Install [Google Chrome](https://www.google.com/chrome/) (or Microsoft Edge) |
 | "Too many requests" | An agent is limited to 60 requests per minute: wait a moment |

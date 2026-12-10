@@ -1927,6 +1927,10 @@
       "full": "complet",
       "custom": "personnalisé"
     },
-    "approval": "avec accord"
+    "approval": "avec accord",
+    "browser": "Autoriser les agents à regarder les pages",
+    "browserHint": "Un agent voit et mesure alors les pages telles que publiées, pour ajuster un détail au pixel près. Le Studio ouvre Google Chrome (ou Microsoft Edge) en arrière-plan, invisible, avec son propre profil vide : jamais vos onglets, vos comptes ni votre historique. Il n’affiche que les pages de vos sites.",
+    "browserRequest": "{{by}} demande à regarder les pages (ouvre Chrome en arrière-plan)",
+    "allow": "Autoriser"
   }
 }

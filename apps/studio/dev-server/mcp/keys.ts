@@ -36,6 +36,8 @@ const settingsSchema = z.strictObject({
   enabled: z.boolean(),
   port: z.number().int().min(1024).max(65535),
   keys: z.array(keySchema).max(50),
+  /** The user allowed agents to open Chrome in the background to look at the pages (MC-08); absent: no. */
+  browser: z.boolean().default(false),
 });
 export type McpSettings = z.infer<typeof settingsSchema>;
 
@@ -47,7 +49,9 @@ export const newKeySchema = keySchema.pick({
   policy: true,
   expiresAt: true,
 });
-export const updateSettingsSchema = settingsSchema.pick({ enabled: true, port: true }).partial();
+export const updateSettingsSchema = z
+  .strictObject({ enabled: z.boolean(), port: z.number().int().min(1024).max(65535), browser: z.boolean() })
+  .partial();
 
 /** A key as shown to the Studio: never its hash. */
 export const publicKey = ({ hash: _, ...key }: McpKey) => key;
@@ -64,7 +68,7 @@ export function createKeyStore(dataDir: string) {
     const raw = await readFile(file, 'utf8').catch(() => null);
     const parsed = raw === null ? null : settingsSchema.safeParse(JSON.parse(raw));
     // An unreadable file turns MCP off rather than guessing: keys are never recreated silently.
-    cache = parsed?.success ? parsed.data : { enabled: false, port: DEFAULT_PORT, keys: [] };
+    cache = parsed?.success ? parsed.data : { enabled: false, port: DEFAULT_PORT, keys: [], browser: false };
     return cache;
   }
   async function write(next: McpSettings) {
@@ -82,6 +86,7 @@ export function createKeyStore(dataDir: string) {
         ...current,
         enabled: patch.enabled ?? current.enabled,
         port: patch.port ?? current.port,
+        browser: patch.browser ?? current.browser,
       };
       await write(next);
       return next;

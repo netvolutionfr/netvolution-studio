@@ -3,7 +3,7 @@
 **Document:** `docs/specifications/09-mcp.md`
 **Version:** 1.1 (decisions of §8)
 **Depends on:** `03-creative-studio.md` (CS-08 to CS-11), `07-editor-mode.md`, `08-content-collections.md`, ADR-0013 (catalog, batches, log), ADR-0014 (AI providers), ADR-0028 (desktop application)
-**Decision:** [ADR-0033](../architecture/adr/ADR-0033-mcp-server.md) (accepted) · **In progress (MCP-A and MCP-B delivered)**
+**Decision:** [ADR-0033](../architecture/adr/ADR-0033-mcp-server.md) (accepted) · **In progress (MCP-A, MCP-B and MCP-C delivered)**
 
 ## 1. Starting point
 
@@ -88,11 +88,11 @@
 
 ### MC-08 — Seeing the result (batch MCP-C)
 
-- `render(project, page, width, nodeId?, calls?)`: PNG of the page (or of one element) at a viewport width, from the Studio preview, the same rendering as the canvas (fidelity bench). With `calls`, renders the result of a batch **before applying it**.
-- `measure(project, page, width, nodeIds)`: for each element, its box (x, y, width, height), its margins and paddings, and the computed values of the typographic and color properties.
+- `render(project, page, width, nodeId?, calls?, fullPage?, height?)`: PNG of the page (or of one element) at a viewport width, from the Studio preview, the same rendering as the canvas (fidelity bench); the first screen by default, the whole page up to 6,000 px with `fullPage`, JPEG beyond 1.5 MB. With `calls`, renders the result of a batch **before applying it** (needs write access; nothing is saved).
+- `measure(project, page, width, nodeIds, calls?)`: for each element (50 at most), whether it is found and visible, its box (x, y, width, height from the top of the page), its margins and paddings, and the computed display, font, size, weight, line height, letter spacing, alignment, colors, radius and gap.
 - These two tools make "move this title up 4 px at 768 px" checkable: measure, change the style, measure again.
 - They need Google Chrome (or another Chromium-based browser) installed on the machine (ADR-0033 §6); without one, they answer that they are unavailable and say what to install.
-- **User authorization.** The Studio never launches a browser without the user's consent. The first `render` or `measure` call is refused with a clear message and the Studio asks: "Allow AI agents to open Chrome in the background to look at your pages?" The answer is a preference, changeable at any time; while it is off, the two tools answer that they are not authorized. The browser runs headless, with a separate temporary profile (never the user's profile, cookies or extensions), opens only the local preview, and is closed after a period of inactivity.
+- **User authorization.** The Studio never launches a browser without the user's consent. The first `render` or `measure` call is refused with a clear message, and the open Studio shows a notification with **Allow**; the setting is also in the AI agents window ("Allow agents to look at the pages"), off by default, changeable at any time. The browser runs headless, with a separate temporary profile (never the user's profile, cookies or extensions), loads only the Studio's own pages (any other request is blocked, the project is served from the site given to it), animations at their final state (reduced motion), and is closed after 5 idle minutes.
 
 ### MC-09 — Log and audit
 
@@ -112,7 +112,7 @@
 |-------|---------|---------------|
 | **MCP-A** (delivered) | Endpoint, settings, access keys, reading tools (MC-01, MC-02, MC-04), log (MC-09), guide chapter. Keys are read-only: permissions and policy are chosen in the Studio from MCP-B | Claude Code connected with a *Read only* key describes the demonstration site |
 | **MCP-B** (delivered) | `describe_command`, `preview_batch`, `apply_batch`, `revert_batch`, `get_proposal`, rules MC-03, project event channel, live display and proposals (MC-05, MC-06), access presets and approval policy of the keys | the agent adds a section to a page open in the Studio; the designer sees it appear and undoes it |
-| **MCP-C** | `render`, `measure` (MC-08), after measuring startup time and memory of the headless browser | the agent corrects a spacing at 375 px and shows the before/after |
+| **MCP-C** (delivered) | `render`, `measure` (MC-08), after measuring startup time and memory of the headless browser (ADR-0033 §6) | the agent corrects a spacing at 375 px and shows the before/after |
 | **MCP-D** | Collection entries and media import (MC-07) | the agent adds three events to the catalog demonstration |
 
 Each batch updates the guide (both languages) and keeps `npm run check`, the demonstrations and the fidelity bench green.

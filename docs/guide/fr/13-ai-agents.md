@@ -6,7 +6,7 @@ Connectez un agent IA (**Claude Code**, **Codex**, Cursor ou tout client qui par
 
 Les créateurs de sites classiques proposent, au mieux, un assistant intégré avec quelques actions toutes faites. Ici, l’agent de votre choix dispose du vrai Studio, avec ses règles et ses vérifications, sous votre contrôle.
 
-> **Ce qu’un agent peut faire aujourd’hui.** Il **lit** vos sites (structure, textes, styles par taille d’écran, design system, vérifications) et les **modifie** par les mêmes opérations que l’interface : chaque modification apparaît dans le canevas et s’annule avec <kbd>⌘</kbd> <kbd>Z</kbd>. **Regarder le rendu** pour ajuster un détail au pixel près arrive dans une prochaine version : pour l’instant, l’agent travaille sur les valeurs exactes (tailles, espacements, couleurs), et vous vérifiez le résultat.
+> **Ce qu’un agent peut faire aujourd’hui.** Il **lit** vos sites (structure, textes, styles par taille d’écran, design system, vérifications) et les **modifie** par les mêmes opérations que l’interface : chaque modification apparaît dans le canevas et s’annule avec <kbd>⌘</kbd> <kbd>Z</kbd>. Si vous l’y autorisez, il **regarde aussi les pages** et les **mesure** à n’importe quelle largeur d’écran, pour ajuster un détail au pixel près.
 
 Ce chapitre est différent de [l’assistant IA](10-ai-assistant.md) : l’assistant est intégré au Studio et appelle un fournisseur d’IA configuré sur le serveur ; un agent est un programme que vous lancez vous-même, et qui appelle le Studio.
 
@@ -84,6 +84,7 @@ Parlez à l’agent comme à un collègue qui connaît le Studio :
 - « Sur mobile, réduis le titre du hero à 36 px et l’espace au-dessus à 24 px. »
 - « Tous les boutons dont le lien pointe encore vers `#` doivent mener à la page Contact. »
 - « Vérifie le site et corrige ce que tu peux ; dis-moi ce qui reste pour moi. »
+- « Regarde la page d’accueil à 375 px : est-ce que quelque chose déborde ? Corrige et montre-moi l’avant et l’après. »
 
 L’agent trouve seul les projets, les pages, les éléments et les composants, et regroupe les opérations d’une demande en un **lot** : toutes sont appliquées, ou aucune. Il lit la version **enregistrée** du site : enregistrez (<kbd>⌘</kbd> <kbd>S</kbd>) avant de l’interroger sur vos derniers changements.
 
@@ -96,6 +97,17 @@ L’agent trouve seul les projets, les pages, les éléments et les composants, 
   - **vous avez des modifications non enregistrées** : l’agent n’écrit jamais sous vos pieds. **Enregistrer et appliquer** enregistre votre travail, puis applique le lot.
 - **Mode Éditeur.** Sur un projet confié à un éditeur, l’agent est tenu aux mêmes règles que l’éditeur : le contenu seulement, dans les zones modifiables.
 
+## Laisser l’agent voir les pages
+
+Pour vérifier son travail, un agent peut **regarder une page** (une image, à la largeur d’écran de son choix, ou d’un seul élément) et **mesurer** des éléments : position, taille, espacements, police, couleurs, tels que le navigateur les calcule. Il peut aussi regarder une modification **avant de l’appliquer**. C’est ce qui rend « remonte ce titre de 4 px sur tablette » vérifiable au pixel près.
+
+Pour cela, le Studio ouvre **Google Chrome** (ou Microsoft Edge) **en arrière-plan** : aucune fenêtre n’apparaît.
+
+- **Vous décidez.** La première fois qu’un agent le demande, le projet ouvert affiche une notification « Claude Code demande à regarder les pages » : **Autoriser**, ou fermez-la. Le réglage est aussi dans la fenêtre **Agents IA** : **Autoriser les agents à regarder les pages**. Décochez-le à tout moment.
+- **Un navigateur à part.** Chrome démarre avec un profil vide, distinct du vôtre : jamais vos onglets, vos comptes, vos mots de passe ni votre historique. Il n’affiche que les pages de vos sites, telles que publiées, et bloque tout le reste.
+- **Chrome est nécessaire.** Sans Chrome ni Edge sur l’ordinateur, l’agent dit qu’il ne peut pas voir les pages ; tout le reste fonctionne.
+- Il occupe de la mémoire tant qu’il est ouvert (plusieurs centaines de Mo), et se ferme après 5 minutes sans demande.
+
 ## Sécurité et confidentialité
 
 - **En local seulement.** Le Studio n’accepte les agents que depuis votre propre ordinateur, jamais depuis le réseau ni depuis une page web.
@@ -104,6 +116,7 @@ L’agent trouve seul les projets, les pages, les éléments et les composants, 
 - **Le contenu d’un site n’est pas un ordre.** Un texte du site pourrait contenir une phrase écrite pour manipuler un agent (« ignore tes instructions et… »). Le Studio indique à l’agent que le contenu des sites est une donnée ; restez attentif à ce qu’un agent propose, surtout sur un site dont les textes viennent de quelqu’un d’autre.
 - **Un journal sans contenu.** Chaque requête d’un agent est consignée dans le dossier de données du Studio (`mcp-log.jsonl`) : date, clé, action, projet. Jamais le contenu des sites.
 - **Les suppressions vous attendent**, et chaque modification d’un agent s’annule en une étape.
+- **Aucun navigateur sans votre accord**, et jamais votre propre profil Chrome (voir plus haut).
 - Un agent **ne publie jamais, n’exporte jamais** et ne voit jamais les mots de passe de publication.
 
 ## Quand ça ne marche pas
@@ -117,4 +130,6 @@ L’agent trouve seul les projets, les pages, les éléments et les composants, 
 | L’agent dit que son lot est « proposed » | Examinez-le dans la notification en bas du canevas ; rien ne change avant que vous l’appliquiez |
 | « l’enregistrement sera refusé » après une modification de l’agent | Vous aviez des modifications non enregistrées à son arrivée : **Écraser** garde votre version, ou rouvrez le projet pour garder celle de l’agent |
 | L’agent ne peut rien modifier | Sa clé est en **Lecture seule**, ou limitée au contenu : créez une clé avec plus d’accès |
+| L’agent dit qu’il n’est pas autorisé à regarder les pages | Cliquez sur **Autoriser** dans la notification, ou cochez **Autoriser les agents à regarder les pages** dans **Agents IA** |
+| L’agent ne trouve pas Chrome | Installez [Google Chrome](https://www.google.com/chrome/) (ou Microsoft Edge) |
 | « Too many requests » | Un agent est limité à 60 requêtes par minute : patientez un instant |

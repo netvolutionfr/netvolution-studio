@@ -220,6 +220,19 @@ export function AgentsDialog(props: { open: boolean; onClose: () => void }) {
                   </span>
                 </form>
               )}
+              <label className="field-check">
+                <input
+                  type="checkbox"
+                  checked={status.browser}
+                  onChange={(e) => {
+                    const browser = e.target.checked;
+                    setStatus({ ...status, browser });
+                    void act(async () => show(await updateMcp({ browser })));
+                  }}
+                />
+                {t('agents.browser')}
+              </label>
+              <p className="hint">{t('agents.browserHint')}</p>
             </div>
           )}
 

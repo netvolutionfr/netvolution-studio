@@ -6,7 +6,9 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 export type ProjectEvent =
   | { type: 'changed'; by: string; label: string; commands: string[]; version: string }
   | { type: 'proposal'; id: string }
-  | { type: 'proposalClosed'; id: string; accepted: boolean };
+  | { type: 'proposalClosed'; id: string; accepted: boolean }
+  /** An agent asked to look at the pages, the browser is not allowed yet (MC-08). */
+  | { type: 'browserRequest'; by: string };
 
 type Client = { res: ServerResponse; dirty: boolean };
 const PING = 25_000;
