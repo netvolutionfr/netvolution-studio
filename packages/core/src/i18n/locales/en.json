@@ -1911,9 +1911,9 @@
     },
     "presetHints": {
       "read": "Reads the sites, changes nothing.",
-      "content": "Texts, links, media of the elements.",
+      "content": "Texts, links, media of the elements, collection entries.",
       "design": "Content, styles, tokens, structure, pages: everything but the site settings and the media library.",
-      "full": "Everything the Studio allows, but publishing."
+      "full": "Everything the Studio allows but publishing, media import included."
     },
     "policy": "Changes",
     "policies": {
@@ -1931,6 +1931,8 @@
     "browser": "Allow agents to look at the pages",
     "browserHint": "An agent then sees and measures the pages as published, to adjust a detail to the pixel. The Studio opens Google Chrome (or Microsoft Edge) in the background, invisible, with its own empty profile: never your tabs, accounts or history. It shows only the pages of your sites.",
     "browserRequest": "{{by}} asks to look at the pages (opens Chrome in the background)",
-    "allow": "Allow"
+    "allow": "Allow",
+    "removeEntry": "remove the entry “{{slug}}” (collection {{collection}})",
+    "entriesChanged": "{{label}} (saved by an agent)"
   }
 }

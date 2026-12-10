@@ -1911,9 +1911,9 @@
     },
     "presetHints": {
       "read": "Lit les sites, ne change rien.",
-      "content": "Textes, liens, médias des éléments.",
+      "content": "Textes, liens, médias des éléments, fiches des collections.",
       "design": "Contenu, styles, tokens, structure, pages : tout sauf les réglages du site et la médiathèque.",
-      "full": "Tout ce que permet le Studio, sauf publier."
+      "full": "Tout ce que permet le Studio sauf publier, import de médias compris."
     },
     "policy": "Modifications",
     "policies": {
@@ -1931,6 +1931,8 @@
     "browser": "Autoriser les agents à regarder les pages",
     "browserHint": "Un agent voit et mesure alors les pages telles que publiées, pour ajuster un détail au pixel près. Le Studio ouvre Google Chrome (ou Microsoft Edge) en arrière-plan, invisible, avec son propre profil vide : jamais vos onglets, vos comptes ni votre historique. Il n’affiche que les pages de vos sites.",
     "browserRequest": "{{by}} demande à regarder les pages (ouvre Chrome en arrière-plan)",
-    "allow": "Autoriser"
+    "allow": "Autoriser",
+    "removeEntry": "supprimer la fiche « {{slug}} » (collection {{collection}})",
+    "entriesChanged": "{{label}} (enregistré par un agent)"
   }
 }

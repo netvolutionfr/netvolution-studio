@@ -40,7 +40,8 @@ export const MCP_COMMANDS = commandCatalog().filter((c) => !EXCLUDED.has(c.name)
 export type Reason = 'policy' | 'removal' | 'manyRemovals' | 'unsavedChanges';
 const REASONS: Record<Reason, string> = {
   policy: 'the access key asks for approval of every change',
-  removal: 'it removes a page, a layout, a component, a collection, a menu, a media or changes redirects',
+  removal:
+    'it removes a page, a layout, a component, a collection, a collection entry, a menu, a media or changes redirects',
   manyRemovals: `it removes more than ${MANY_REMOVALS} elements`,
   unsavedChanges: 'the project has unsaved changes open in the Studio',
 };
@@ -52,10 +53,14 @@ export type Proposal = {
   label: string;
   calls: Call[];
   permissions: Permission[];
+  /** Built by the server (MC-07): its commands are not limited to those offered to agents. */
+  internal?: boolean;
   reasons: Reason[];
   /** The changes, as computed when proposed; translated on display (ADR-0024). */
   lines: Message[];
   createdAt: string;
+  /** Not a batch (removing a collection entry, MC-07): run when accepted; throws `ToolError` if it fails. */
+  action?: () => Promise<void>;
   state: 'pending' | 'accepted' | 'refused' | 'failed';
   result?: { version: string; batchId: string; created: string[] };
   error?: string;
@@ -97,9 +102,9 @@ export function createBatches(store: ProjectStore, events: Events) {
   };
 
   /** Checks a batch on the saved site; an invalid one throws a `ToolError` naming the call. */
-  function check(site: Site, calls: Call[], permissions: Permission[]) {
+  function check(site: Site, calls: Call[], permissions: Permission[], internal = false) {
     for (const [index, call] of calls.entries())
-      if (EXCLUDED.has(call.name))
+      if (!internal && EXCLUDED.has(call.name))
         throw new ToolError(`Call ${index + 1} (${call.name}): not available to agents.`);
     const result = runBatch(site, calls, ctx, new Set(permissions));
     if (!result.ok)
@@ -142,7 +147,15 @@ export function createBatches(store: ProjectStore, events: Events) {
       return { version, ...report(check(site, calls, writePermissions(key))) };
     },
 
-    apply: (projectId: string, calls: Call[], label: string, key: McpKey, baseVersion?: string) =>
+    /** `internal`: a batch the server builds itself (`addAsset` after a media import). */
+    apply: (
+      projectId: string,
+      calls: Call[],
+      label: string,
+      key: McpKey,
+      baseVersion?: string,
+      internal = false,
+    ) =>
       locked(projectId, async () => {
         const { site, version } = await store.read(projectId);
         if (baseVersion && baseVersion !== version)
@@ -150,7 +163,7 @@ export function createBatches(store: ProjectStore, events: Events) {
             `The site changed since version ${baseVersion} (now ${version}): read it again, then send the batch again.`,
           );
         const permissions = writePermissions(key);
-        const result = check(site, calls, permissions);
+        const result = check(site, calls, permissions, internal);
         const reasons: Reason[] = [];
         if (key.policy === 'propose') reasons.push('policy');
         if (calls.some((c) => ALWAYS_PROPOSED.has(c.name))) reasons.push('removal');
@@ -165,6 +178,7 @@ export function createBatches(store: ProjectStore, events: Events) {
             label,
             calls,
             permissions,
+            ...(internal && { internal }),
             reasons,
             lines: summarize(result.diff),
             createdAt: new Date().toISOString(),
@@ -226,11 +240,42 @@ export function createBatches(store: ProjectStore, events: Events) {
       };
     },
 
+    /** A change outside the site document that always waits for the designer (MC-07). */
+    proposeAction(
+      projectId: string,
+      key: McpKey,
+      label: string,
+      lines: Message[],
+      action: () => Promise<void>,
+    ) {
+      const proposal: Proposal = {
+        id: randomId('r'),
+        projectId,
+        by: key.name,
+        label,
+        calls: [],
+        permissions: [],
+        reasons: ['removal'],
+        lines,
+        createdAt: new Date().toISOString(),
+        action,
+        state: 'pending',
+      };
+      keep(proposals, proposal.id, proposal, PROPOSALS);
+      events.emit(projectId, { type: 'proposal', id: proposal.id });
+      return {
+        status: 'proposed',
+        proposalId: proposal.id,
+        why: [REASONS.removal],
+        next: 'The designer reviews it in the Studio. Call get_proposal to learn the outcome; do not send it again.',
+      };
+    },
+
     /** Pending proposals of a project, for the Studio. */
     pending: (projectId: string) =>
       [...proposals.values()]
         .filter((p) => p.projectId === projectId && p.state === 'pending')
-        .map(({ calls: _, permissions: __, ...p }) => p),
+        .map(({ calls: _, permissions: __, action: ___, ...p }) => p),
 
     /** The designer's decision, from the Studio; an accepted batch is checked again on the current site. */
     decide: (projectId: string, id: string, accept: boolean) =>
@@ -244,7 +289,14 @@ export function createBatches(store: ProjectStore, events: Events) {
         }
         const { site } = await store.read(projectId);
         try {
-          const result = check(site, p.calls, p.permissions);
+          if (p.action) {
+            await p.action();
+            p.state = 'accepted';
+            events.emit(projectId, { type: 'entries', by: p.by, label: `${p.by}: ${p.label}` });
+            events.emit(projectId, { type: 'proposalClosed', id, accepted: true });
+            return p;
+          }
+          const result = check(site, p.calls, p.permissions, p.internal);
           const written = await write(
             projectId,
             site,

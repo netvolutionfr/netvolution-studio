@@ -71,7 +71,7 @@ The Studio is young: some features of page builders do not exist yet, others are
 | Agents only reach the Studio of your own computer, while it is open | Leave the Studio open while the agent works |
 | An agent reads the saved version of the site, and its batches wait while you have unsaved changes | Save before asking it; accept its proposals with **Save and apply** |
 | An agent sees the pages only through Google Chrome or Microsoft Edge, installed on the computer, and only with your authorization | Install Chrome; allow it in **AI agents** |
-| An agent cannot add media files nor edit the entries of collections yet | Import the media and enter the entries yourself; the agent can place and use them |
+| The entries an agent changes are saved at once, outside the history: ⌘Z does not undo them | Open the entry and restore its previous version |
 | Proposals and the agents' undo points are lost when the Studio quits | Decide the proposals before quitting; ⌘Z still undoes in the open project |
 
 ## Export and publishing

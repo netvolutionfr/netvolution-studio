@@ -3,7 +3,7 @@
 **Document:** `docs/specifications/09-mcp.md`
 **Version:** 1.1 (decisions of §8)
 **Depends on:** `03-creative-studio.md` (CS-08 to CS-11), `07-editor-mode.md`, `08-content-collections.md`, ADR-0013 (catalog, batches, log), ADR-0014 (AI providers), ADR-0028 (desktop application)
-**Decision:** [ADR-0033](../architecture/adr/ADR-0033-mcp-server.md) (accepted) · **In progress (MCP-A, MCP-B and MCP-C delivered)**
+**Decision:** [ADR-0033](../architecture/adr/ADR-0033-mcp-server.md) (accepted) · **Delivered (MCP-A to MCP-D)**
 
 ## 1. Starting point
 
@@ -46,7 +46,7 @@
 - **Editor mode** (07-editor-mode): on a project in Editor mode, the Editor Core refuses what an editor may not do, whatever the key.
 - **Always a proposal**, even with an `apply` key: `removePage`, `removeLayout`, `removeSymbol`, `removeCollection`, `removeAsset`, `removeMenu`, `setRedirects` and any batch that removes more than 20 elements.
 - **Never exposed**: publishing and its settings (ADR-0029), secrets, project creation from an archive, project deletion, AI provider settings, the file system outside the media import of MC-07.
-- **Limits**: 200 calls per batch, 1 MB per request, 60 requests per minute per key, bounded answers (MC-04). Over a limit: a typed MCP error, nothing applied.
+- **Limits**: 200 calls per batch, 15 MB per request (a 10 MB media file in base64, read only after the key is checked), 60 requests per minute per key, bounded answers (MC-04). Over a limit: a typed MCP error, nothing applied.
 
 ### MC-04 — Reading tools (`read`)
 
@@ -83,8 +83,8 @@
 
 ### MC-07 — Content and media (batch MCP-D)
 
-- Entries of content collections (08-content-collections): `list_entries`, `get_entry`, `create_entry`, `update_entry`, `remove_entry` (removal: proposal), permission `content`.
-- `import_media(name, data | url)`, permission `site`: same checks as an upload (type, size, SVG sanitized, ADR-0010); `url` only over HTTPS, size and time bounded.
+- Entries of content collections (08-content-collections): `list_entries` (the fields and the entries, paged), `get_entry` (permission `read`), `create_entry`, `update_entry`, `remove_entry` (permission `content`). Entries are checked as in the Studio (`checkEntry`) and saved at once in the project database: they are not part of the site document, so not in the history; `update_entry` keeps the previous version, restorable in the Studio (CO-02). `remove_entry` is always a proposal, checked again when accepted. The open Studio reloads the entries (event `entries`) and names the agent.
+- `import_media(name, data | url, alt?, mime?, width?, height?)`, permission `site`: same checks as an upload (type, content, size, SVG policy, ADR-0010); `url` only over HTTPS (redirects included), 20 s, 20 MB. Image dimensions are read from the file header (PNG, JPEG, WebP, AVIF, SVG). The file is stored, then added to the site by an `addAsset` batch built by the server, under the key's policy (it may become a proposal; refused, the file stays unused in the project folder). `addAsset` itself is not offered to agents.
 
 ### MC-08 — Seeing the result (batch MCP-C)
 
@@ -113,7 +113,7 @@
 | **MCP-A** (delivered) | Endpoint, settings, access keys, reading tools (MC-01, MC-02, MC-04), log (MC-09), guide chapter. Keys are read-only: permissions and policy are chosen in the Studio from MCP-B | Claude Code connected with a *Read only* key describes the demonstration site |
 | **MCP-B** (delivered) | `describe_command`, `preview_batch`, `apply_batch`, `revert_batch`, `get_proposal`, rules MC-03, project event channel, live display and proposals (MC-05, MC-06), access presets and approval policy of the keys | the agent adds a section to a page open in the Studio; the designer sees it appear and undoes it |
 | **MCP-C** (delivered) | `render`, `measure` (MC-08), after measuring startup time and memory of the headless browser (ADR-0033 §6) | the agent corrects a spacing at 375 px and shows the before/after |
-| **MCP-D** | Collection entries and media import (MC-07) | the agent adds three events to the catalog demonstration |
+| **MCP-D** (delivered) | Collection entries and media import (MC-07) | the agent adds three events to the catalog demonstration |
 
 Each batch updates the guide (both languages) and keeps `npm run check`, the demonstrations and the fidelity bench green.
 

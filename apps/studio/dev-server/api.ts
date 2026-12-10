@@ -26,6 +26,7 @@ import {
   msg,
   type Site,
   serializeSite,
+  tm,
 } from '@ns/core';
 import { exportProject } from '../../../packages/export-astro/src/write.ts';
 import { type AiConfig, createAiService } from './ai/service.ts';
@@ -38,7 +39,16 @@ import { createBrowser, NoBrowser } from './mcp/browser.ts';
 import { createMcp } from './mcp/index.ts';
 import { createKeyStore, newKeySchema, publicKey, updateSettingsSchema } from './mcp/keys.ts';
 import { findPage, type ProjectSummary, ToolError } from './mcp/tools.ts';
-import { checkSvg, cleanName, EXT_TYPE, guessFont, MAX_UPLOAD, MEDIA_FILE, MEDIA_TYPES } from './media.ts';
+import {
+  checkSvg,
+  cleanName,
+  EXT_TYPE,
+  guessFont,
+  imageSize,
+  MAX_UPLOAD,
+  MEDIA_FILE,
+  MEDIA_TYPES,
+} from './media.ts';
 import {
   checkTarget,
   HostKeyError,
@@ -299,6 +309,117 @@ export function createApi(options: ApiOptions) {
     };
   };
   const events = createEvents();
+  /**
+   * Stores an uploaded media file after the checks of ADR-0010 (type, content, size, SVG policy) and
+   * returns its `Asset`, not yet in the site (command `addAsset`). Images carry their dimensions.
+   */
+  async function storeMedia(
+    id: string,
+    mime: string,
+    content: Buffer,
+    input: { name: string | null; alt: string | null; width: number; height: number },
+  ): Promise<Asset> {
+    const dir = projectDir(id);
+    const type = MEDIA_TYPES[mime];
+    if (!type) throw new HttpError(415, msg('server.format'));
+    if (content.length > type.max) throw new HttpError(413, msg('server.fileTooLarge'));
+    if (type.kind === 'svg') {
+      const reason = checkSvg(content.toString('utf8'));
+      if (reason) throw new HttpError(415, msg('server.svg', { reason: msg(reason) }));
+    } else if (!type.sniff(content)) {
+      throw new HttpError(415, msg('server.sniff'));
+    }
+    const assetId = randomId('a', 10);
+    const file = `${assetId}.${type.ext}`;
+    const name = cleanName(input.name);
+    const meta = { id: assetId, file, ...(name && { name }) };
+    let asset: Asset;
+    if (type.kind === 'file') {
+      asset = { ...meta, kind: 'file', mime: mime as never, size: content.length };
+    } else if (type.kind === 'font') {
+      asset = {
+        ...meta,
+        kind: 'font',
+        mime: 'font/woff2',
+        size: content.length,
+        ...guessFont(meta.name ?? file),
+      };
+    } else {
+      const { width, height } = input;
+      if (![width, height].every((n) => Number.isInteger(n) && n > 0 && n <= 20000)) {
+        throw new HttpError(400, msg('server.dimensions'));
+      }
+      const alt = cleanName(input.alt).slice(0, 300);
+      asset =
+        type.kind === 'svg'
+          ? { ...meta, kind: 'svg', mime: 'image/svg+xml', width, height, ...(alt && { alt }) }
+          : { ...meta, kind: 'image', mime: mime as never, width, height, ...(alt && { alt }) };
+    }
+    await mkdir(join(dir, 'media'), { recursive: true });
+    await atomicWrite(inside(dir, 'media', file), content);
+    return asset;
+  }
+
+  /** The Studio's errors as an agent reads them (English, ADR-0024). */
+  const asTool = async <T>(work: () => Promise<T>): Promise<T> => {
+    try {
+      return await work();
+    } catch (e) {
+      if (e instanceof HttpError || e instanceof ContentError) throw new ToolError(tm(e.detail, 'en'));
+      throw e;
+    }
+  };
+
+  /** Bytes of a media an agent imports: base64 data, or an HTTPS address (bounded in size and time). */
+  async function mediaSource(input: {
+    name: string;
+    mime?: string | undefined;
+    data?: string | undefined;
+    url?: string | undefined;
+  }) {
+    const byName = EXT_TYPE[input.name.split('.').pop()?.toLowerCase() ?? ''];
+    if (input.data !== undefined) {
+      const mime = input.mime ?? byName;
+      if (!mime)
+        throw new ToolError(
+          'Give `mime`, or a `name` with a known extension (png, jpg, webp, avif, svg, woff2, pdf…).',
+        );
+      return { mime, content: Buffer.from(input.data, 'base64') };
+    }
+    const url = new URL(input.url ?? '');
+    if (url.protocol !== 'https:') throw new ToolError('Only https:// addresses are accepted.');
+    const res = await fetch(url, { signal: AbortSignal.timeout(20_000), redirect: 'follow' }).catch(
+      (e: unknown) => {
+        throw new ToolError(`Download failed: ${(e as Error).message}`);
+      },
+    );
+    if (new URL(res.url).protocol !== 'https:')
+      throw new ToolError('The address redirects outside https://.');
+    if (!res.ok || !res.body) throw new ToolError(`Download failed: HTTP ${res.status}.`);
+    const chunks: Buffer[] = [];
+    let size = 0;
+    for await (const chunk of res.body as unknown as AsyncIterable<Uint8Array>) {
+      size += chunk.length;
+      if (size > MAX_UPLOAD) throw new ToolError(`The file is larger than ${MAX_UPLOAD / 1024 / 1024} MB.`);
+      chunks.push(Buffer.from(chunk));
+    }
+    const declared = res.headers.get('content-type')?.split(';')[0]?.trim() ?? '';
+    const mime = input.mime ?? (MEDIA_TYPES[declared] ? declared : byName);
+    if (!mime) throw new ToolError(`Unsupported type "${declared}".`);
+    return { mime, content: Buffer.concat(chunks) };
+  }
+
+  /** A saved collection of a project and its entry store, synced with the saved definitions. */
+  async function entryAccess(id: string, collectionId: string) {
+    const site = JSON.parse(await readSite(id)) as Site;
+    const all: Collection[] = site.collections ?? [];
+    const collection = collectionById(site, collectionId);
+    if (!collection) throw new HttpError(404, msg('server.collection'));
+    const store = content(id);
+    store.sync(all);
+    return { site, all, collection, store };
+  }
+
   const batches = createBatches(
     {
       read: async (id) => {
@@ -356,6 +477,90 @@ export function createApi(options: ApiOptions) {
               );
             throw e;
           }
+        },
+        importMedia: async (id, input) => {
+          project(id);
+          const { mime, content } = await mediaSource(input);
+          const asset = await asTool(async () => {
+            await readSite(id);
+            const size = imageSize(content, mime);
+            return storeMedia(id, mime, content, {
+              name: input.name,
+              alt: input.alt ?? null,
+              width: input.width ?? size?.width ?? 0,
+              height: input.height ?? size?.height ?? 0,
+            });
+          });
+          const added = await batches.apply(
+            id,
+            [{ name: 'addAsset', params: { asset } }],
+            `Media: ${input.name}`,
+            key,
+            undefined,
+            true,
+          );
+          return { asset, ...added };
+        },
+        entries: (id, collectionId) => {
+          project(id);
+          const access = () => asTool(() => entryAccess(id, collectionId));
+          const valid = (site: Site, collection: Collection, input: unknown) => {
+            const checked = checkEntry(site, collection, input);
+            if (!checked.ok)
+              throw new ToolError(
+                `Invalid entry, nothing saved: ${checked.errors.map((e) => `${e.path}: ${tm(e.message, 'en')}`).join('; ')}. list_entries gives the fields.`,
+              );
+            return checked.entry;
+          };
+          const changed = (label: string) =>
+            events.emit(id, { type: 'entries', by: key.name, label: `${key.name}: ${label}` });
+          const entryId = (eid: string) => {
+            if (!entryIdSchema.safeParse(eid).success) throw new ToolError(`No entry "${eid}".`);
+            return eid;
+          };
+          return {
+            collection: async () => (await access()).collection,
+            list: async () => {
+              const { collection, store } = await access();
+              return store.list(collection);
+            },
+            get: async (eid) => {
+              const { collection, store } = await access();
+              return asTool(async () => store.get(collection, entryId(eid)));
+            },
+            create: async (input) => {
+              const { site, all, collection, store } = await access();
+              const entry = await asTool(async () =>
+                store.create(all, collection, valid(site, collection, input), randomId('e', 10)),
+              );
+              changed(`${collection.singular} ${entry.slug}`);
+              return entry;
+            },
+            update: async (eid, input) => {
+              const { site, all, collection, store } = await access();
+              const entry = await asTool(async () =>
+                store.update(all, collection, entryId(eid), valid(site, collection, input)),
+              );
+              changed(`${collection.singular} ${entry.slug}`);
+              return entry;
+            },
+            remove: async (eid) => {
+              const { collection, store } = await access();
+              const entry = await asTool(async () => store.get(collection, entryId(eid)));
+              return batches.proposeAction(
+                id,
+                key,
+                `${collection.singular} ${entry.slug}`,
+                [msg('agents.removeEntry', { collection: collection.name, slug: entry.slug })],
+                // Checked again when accepted: the collection or the references may have changed.
+                () =>
+                  asTool(async () => {
+                    const now = await entryAccess(id, collectionId);
+                    now.store.remove(now.all, now.collection, entry.id);
+                  }),
+              );
+            },
+          };
         },
         listProjects: async () => (await projectList()).filter((p) => reaches(p.id)),
         loadProject: async (id) => {
@@ -1020,13 +1225,10 @@ export function createApi(options: ApiOptions) {
         url.pathname,
       );
     if (entries) {
-      const id = decodeURIComponent(entries[1] as string);
-      const site = JSON.parse(await readSite(id)) as Site;
-      const all: Collection[] = site.collections ?? [];
-      const collection = collectionById(site, decodeURIComponent(entries[2] as string));
-      if (!collection) throw new HttpError(404, msg('server.collection'));
-      const store = content(id);
-      store.sync(all);
+      const { site, all, collection, store } = await entryAccess(
+        decodeURIComponent(entries[1] as string),
+        decodeURIComponent(entries[2] as string),
+      );
       const eid = entries[3] === undefined ? undefined : decodeURIComponent(entries[3]);
       if (eid !== undefined && !entryIdSchema.safeParse(eid).success)
         throw new HttpError(404, msg('server.entry'));
@@ -1180,47 +1382,16 @@ export function createApi(options: ApiOptions) {
           throw new HttpError(415, msg('server.format'));
         }
         const content = await body(req, MAX_UPLOAD);
-        if (content.length > type.max) throw new HttpError(413, msg('server.fileTooLarge'));
-        if (type.kind === 'svg') {
-          const reason = checkSvg(content.toString('utf8'));
-          if (reason) throw new HttpError(415, msg('server.svg', { reason: msg(reason) }));
-        } else if (!type.sniff(content)) {
-          throw new HttpError(415, msg('server.sniff'));
-        }
-        const assetId = randomId('a', 10);
-        const file = `${assetId}.${type.ext}`;
-        const meta = {
-          id: assetId,
-          file,
-          ...(cleanName(url.searchParams.get('name')) && { name: cleanName(url.searchParams.get('name')) }),
-        };
-        let asset: Asset;
-        if (type.kind === 'file') {
-          asset = { ...meta, kind: 'file', mime: mime as never, size: content.length };
-        } else if (type.kind === 'font') {
-          asset = {
-            ...meta,
-            kind: 'font',
-            mime: 'font/woff2',
-            size: content.length,
-            ...guessFont(meta.name ?? file),
-          };
-        } else {
-          // ponytail: dimensions measured by the browser; only used for width/height attributes.
-          const width = Number(url.searchParams.get('width'));
-          const height = Number(url.searchParams.get('height'));
-          if (![width, height].every((n) => Number.isInteger(n) && n > 0 && n <= 20000)) {
-            throw new HttpError(400, msg('server.dimensions'));
-          }
-          const alt = cleanName(url.searchParams.get('alt')).slice(0, 300);
-          asset =
-            type.kind === 'svg'
-              ? { ...meta, kind: 'svg', mime: 'image/svg+xml', width, height, ...(alt && { alt }) }
-              : { ...meta, kind: 'image', mime: mime as never, width, height, ...(alt && { alt }) };
-        }
-        await mkdir(join(dir, 'media'), { recursive: true });
-        await atomicWrite(inside(dir, 'media', file), content);
-        send(201, asset);
+        const param = (name: string) => url.searchParams.get(name);
+        send(
+          201,
+          await storeMedia(id, mime, content, {
+            name: param('name'),
+            alt: param('alt'),
+            width: Number(param('width')),
+            height: Number(param('height')),
+          }),
+        );
         return true;
       }
       // POST /api/projects/:id/export — body: the site as edited (saved or not); writes a standalone

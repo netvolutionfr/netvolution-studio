@@ -71,7 +71,7 @@ Le Studio est jeune : certaines fonctions des page builders n’existent pas enc
 | Les agents ne joignent que le Studio de votre ordinateur, pendant qu’il est ouvert | Laissez le Studio ouvert pendant que l’agent travaille |
 | Un agent lit la version enregistrée du site, et ses lots attendent tant que vous avez des modifications non enregistrées | Enregistrez avant de l’interroger ; acceptez ses propositions avec **Enregistrer et appliquer** |
 | Un agent ne voit les pages qu’à travers Google Chrome ou Microsoft Edge, installé sur l’ordinateur, et seulement avec votre autorisation | Installez Chrome ; autorisez-le dans **Agents IA** |
-| Un agent ne peut pas encore ajouter de fichiers médias ni saisir les fiches des collections | Importez les médias et saisissez les fiches vous-même ; l’agent peut les placer et s’en servir |
+| Les fiches qu’un agent modifie sont enregistrées tout de suite, hors de l’historique : ⌘Z ne les annule pas | Ouvrez la fiche et restaurez sa version précédente |
 | Les propositions et les points d’annulation des agents sont perdus quand le Studio se ferme | Tranchez les propositions avant de quitter ; ⌘Z annule toujours dans le projet ouvert |
 
 ## Export et publication

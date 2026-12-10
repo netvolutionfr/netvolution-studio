@@ -3,8 +3,10 @@
 import { registry } from '@ns/components/definitions';
 import {
   type Check,
+  type Collection,
   type DocNode,
   EMPTY_TOKENS,
+  type Entry,
   type Site,
   STYLE_GROUPS,
   styleDeclsSchema,
@@ -31,6 +33,30 @@ export type ToolContext = {
   apply(project: string, calls: Call[], label: string, baseVersion?: string): Promise<unknown>;
   revert(project: string, batchId: string): Promise<unknown>;
   proposal(id: string): unknown;
+  /** Content and media (MC-07). */
+  importMedia(
+    project: string,
+    input: {
+      name: string;
+      alt?: string | undefined;
+      mime?: string | undefined;
+      data?: string | undefined;
+      url?: string | undefined;
+      width?: number | undefined;
+      height?: number | undefined;
+    },
+  ): Promise<unknown>;
+  entries(
+    project: string,
+    collection: string,
+  ): {
+    collection(): Promise<Collection>;
+    list(): Promise<Entry[]>;
+    get(id: string): Promise<Entry>;
+    create(input: unknown): Promise<Entry>;
+    update(id: string, input: unknown): Promise<Entry>;
+    remove(id: string): Promise<unknown>;
+  };
   /**
    * Seeing the result (MC-08): the page of the saved site, or of the site with `calls` applied, open in
    * the headless browser at `width`×`height`. Refused until the user allowed the browser.
@@ -461,7 +487,109 @@ TOOLS.push(
   }),
 );
 
-const WRITING = new Set(['apply_batch', 'revert_batch']);
+const collectionArg = z.string().describe('Collection id, from get_site_outline.');
+const entryInput = z
+  .object({
+    slug: z.string().describe('Address of the entry in its pages (lowercase letters, digits, hyphens).'),
+    status: z
+      .enum(['draft', 'ready'])
+      .describe('Only ready entries are published; a draft may be incomplete.'),
+    values: z
+      .record(z.string(), z.unknown())
+      .describe(
+        'Field id → value (list_entries gives the fields): text, number, boolean, date "YYYY-MM-DD", dateTime "YYYY-MM-DDTHH:MM", media id for image and file (import_media), option value for select, entry id for reference, a link object, rich text as paragraphs; null empties a field.',
+      ),
+  })
+  .describe('The whole entry: fields left out are emptied.');
+
+TOOLS.push(
+  tool({
+    name: 'list_entries',
+    description:
+      'Fields of a content collection and its entries (drafts included), oldest first. Use `offset` to page through them.',
+    permission: 'read',
+    input: z.object({
+      project: projectArg,
+      collection: collectionArg,
+      limit: z.number().int().min(1).max(200).optional().describe('Default 50.'),
+      offset: z.number().int().min(0).optional(),
+    }),
+    run: async ({ project, collection, limit = 50, offset = 0 }, ctx) => {
+      const entries = ctx.entries(project, collection);
+      const all = await entries.list();
+      return {
+        collection: await entries.collection(),
+        total: all.length,
+        entries: all.slice(offset, offset + limit),
+      };
+    },
+  }),
+  tool({
+    name: 'get_entry',
+    description: 'One entry of a collection, with all its values.',
+    permission: 'read',
+    input: z.object({ project: projectArg, collection: collectionArg, entry: z.string() }),
+    run: ({ project, collection, entry }, ctx) => ctx.entries(project, collection).get(entry),
+  }),
+  tool({
+    name: 'create_entry',
+    description:
+      'Adds an entry to a collection. Saved at once (entries are not part of the site document); the Studio shows it. Pages showing the collection list it if it is ready.',
+    permission: 'content',
+    input: z.object({ project: projectArg, collection: collectionArg, entry: entryInput }),
+    run: ({ project, collection, entry }, ctx) => ctx.entries(project, collection).create(entry),
+  }),
+  tool({
+    name: 'update_entry',
+    description:
+      'Replaces an entry (send every value: fields left out are emptied). Its version before the change stays restorable in the Studio.',
+    permission: 'content',
+    input: z.object({ project: projectArg, collection: collectionArg, id: z.string(), entry: entryInput }),
+    run: ({ project, collection, id, entry }, ctx) => ctx.entries(project, collection).update(id, entry),
+  }),
+  tool({
+    name: 'remove_entry',
+    description:
+      'Proposes to delete an entry: the designer decides in the Studio (get_proposal gives the outcome). Refused when other entries refer to it.',
+    permission: 'content',
+    input: z.object({ project: projectArg, collection: collectionArg, id: z.string() }),
+    run: ({ project, collection, id }, ctx) => ctx.entries(project, collection).remove(id),
+  }),
+  tool({
+    name: 'import_media',
+    description:
+      "Adds a file to the media library of a project: image (png, jpg, webp, avif, svg), font (woff2) or document (pdf, zip, docx, xlsx, pptx). Give `data` (base64, the file up to 10 MB) or `url` (https only). Checked as an upload in the Studio (type, size, SVG without script). Returns the media id, to use in props, links and entries. The addition is applied with the key's policy (it may become a proposal).",
+    permission: 'site',
+    input: z
+      .object({
+        project: projectArg,
+        name: z.string().min(1).max(200).describe('File name, with its extension ("terrace.jpg").'),
+        alt: z.string().max(300).optional().describe('Default alternative text of an image.'),
+        data: z.string().optional().describe('The file, base64.'),
+        url: z.string().url().optional(),
+        mime: z.string().optional().describe('Type, when the name has no known extension.'),
+        width: z
+          .number()
+          .int()
+          .min(1)
+          .max(20000)
+          .optional()
+          .describe('Image width, when it cannot be read from the file.'),
+        height: z.number().int().min(1).max(20000).optional(),
+      })
+      .refine((i) => (i.data === undefined) !== (i.url === undefined), 'Give either `data` or `url`.'),
+    run: ({ project, ...input }, ctx) => ctx.importMedia(project, input),
+  }),
+);
+
+const WRITING = new Set([
+  'apply_batch',
+  'revert_batch',
+  'create_entry',
+  'update_entry',
+  'remove_entry',
+  'import_media',
+]);
 
 /** Tools a key may call. */
 export const toolsFor = (permissions: readonly KeyPermission[]) =>

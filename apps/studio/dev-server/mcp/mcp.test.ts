@@ -204,6 +204,8 @@ describe('protocol', () => {
       'check_site',
       'render',
       'measure',
+      'list_entries',
+      'get_entry',
     ]);
     expect(
       body.result.tools.every((t: Json) => t.annotations.readOnlyHint && t.inputSchema.type === 'object'),
@@ -561,5 +563,146 @@ describe('seeing the result (MC-08)', () => {
     });
     expect(simulated.isError).toBe(true);
     await studio('/api/mcp', 'PUT', { browser: false });
+  });
+});
+
+describe('content and media (MC-07)', () => {
+  let site = '';
+  let editor = '';
+  beforeAll(async () => {
+    site = (
+      await newKey({ name: 'Site', permissions: ['read', 'content', 'design', 'structure', 'pages', 'site'] })
+    ).secret;
+    editor = (await newKey({ name: 'Editor', permissions: ['read', 'content'] })).secret;
+  });
+  const saved = async () =>
+    JSON.parse(await readFile(join(dir, 'data', 'projects', projectA, 'site.json'), 'utf8')) as {
+      assets: Record<string, { width?: number; height?: number; name?: string }>;
+    };
+
+  it('imports a media file with the checks of an upload, and adds it to the site', async () => {
+    const png = await readFile(join(repo, 'fixtures/media/afixture001.png'));
+    const done = await call(site, 'import_media', {
+      project: projectA,
+      name: 'terrace.png',
+      alt: 'A terrace',
+      data: png.toString('base64'),
+    });
+    expect(done.isError).toBeFalsy();
+    const { asset, status } = done.structuredContent;
+    expect(status).toBe('applied');
+    expect(asset).toMatchObject({ kind: 'image', name: 'terrace.png', alt: 'A terrace' });
+    expect(asset.width).toBeGreaterThan(0);
+    expect((await saved()).assets[asset.id]).toMatchObject({ width: asset.width, height: asset.height });
+
+    const fake = await call(site, 'import_media', {
+      project: projectA,
+      name: 'fake.png',
+      data: Buffer.from('not an image').toString('base64'),
+    });
+    expect(fake.isError).toBe(true);
+    const svg = await call(site, 'import_media', {
+      project: projectA,
+      name: 'bad.svg',
+      data: Buffer.from('<svg><script>alert(1)</script></svg>').toString('base64'),
+    });
+    expect(svg.isError).toBe(true);
+    const http = await call(site, 'import_media', {
+      project: projectA,
+      name: 'x.png',
+      url: 'http://example.com/x.png',
+    });
+    expect(http.content[0]?.text).toMatch(/https/);
+    // Only keys with the `site` permission; never addAsset directly.
+    const names = (await rpc(editor, 'tools/list')).body.result.tools.map((t: { name: string }) => t.name);
+    expect(names).not.toContain('import_media');
+    expect(names).toContain('create_entry');
+    const direct = await call(site, 'apply_batch', {
+      project: projectA,
+      label: 'x',
+      calls: [{ name: 'addAsset', params: { asset: { ...asset, id: 'azzzzzzzzzz' } } }],
+    });
+    expect(direct.isError).toBe(true);
+  });
+
+  it('creates, changes and proposes to remove collection entries; the Studio follows', async () => {
+    const collection = {
+      id: 'events',
+      name: 'Events',
+      singular: 'Event',
+      fields: [
+        { id: 'title', label: 'Title', type: 'text', required: true },
+        { id: 'day', label: 'Day', type: 'date' },
+      ],
+    };
+    const made = await call(site, 'apply_batch', {
+      project: projectA,
+      label: 'Events',
+      calls: [{ name: 'setCollection', params: { collection } }],
+    });
+    expect(made.structuredContent?.status).toBe('applied');
+
+    const res = await fetch(`${base}/api/projects/${projectA}/events?client=entries001`);
+    const tab = (res.body as ReadableStream<Uint8Array>).getReader();
+    let seen = '';
+    const until = async (text: string) => {
+      while (!seen.includes(text)) seen += new TextDecoder().decode((await tab.read()).value);
+    };
+
+    const invalid = await call(editor, 'create_entry', {
+      project: projectA,
+      collection: 'events',
+      entry: { slug: 'open-day', status: 'ready', values: { day: '2026-02-30' } },
+    });
+    expect(invalid.isError).toBe(true);
+    expect(invalid.content[0]?.text).toMatch(/values\.title.*values\.day|values\.day.*values\.title/);
+
+    const created = await call(editor, 'create_entry', {
+      project: projectA,
+      collection: 'events',
+      entry: { slug: 'open-day', status: 'ready', values: { title: 'Open day', day: '2027-03-14' } },
+    });
+    expect(created.structuredContent).toMatchObject({ slug: 'open-day', values: { title: 'Open day' } });
+    await until('"type":"entries"');
+    expect(seen).toContain('Editor: Event open-day');
+    const id = created.structuredContent.id;
+
+    const updated = await call(editor, 'update_entry', {
+      project: projectA,
+      collection: 'events',
+      id,
+      entry: { slug: 'open-day', status: 'ready', values: { title: 'Open house', day: '2027-03-14' } },
+    });
+    expect(updated.structuredContent).toMatchObject({ values: { title: 'Open house' }, hasPrevious: true });
+    const list = (await call(editor, 'list_entries', { project: projectA, collection: 'events' }))
+      .structuredContent;
+    expect(list).toMatchObject({ total: 1, collection: { id: 'events' } });
+    expect((await call(onlyA, 'list_entries', { project: projectB, collection: 'events' })).isError).toBe(
+      true,
+    );
+
+    // Removal: always a proposal, decided in the Studio.
+    const proposed = (await call(editor, 'remove_entry', { project: projectA, collection: 'events', id }))
+      .structuredContent;
+    expect(proposed.status).toBe('proposed');
+    const pending = (await studio(`/api/projects/${projectA}/proposals`)).body as unknown as Json[];
+    expect(pending.find((p) => p.id === proposed.proposalId)?.lines[0]).toMatchObject({
+      key: 'agents.removeEntry',
+      params: { slug: 'open-day', collection: 'Events' },
+    });
+    expect(
+      (await call(editor, 'get_entry', { project: projectA, collection: 'events', entry: id })).isError,
+    ).toBeFalsy();
+    const decided = await studio(`/api/projects/${projectA}/proposals/${proposed.proposalId}`, 'POST', {
+      accept: true,
+    });
+    expect(decided.body).toMatchObject({ state: 'accepted' });
+    expect(
+      (await call(editor, 'get_entry', { project: projectA, collection: 'events', entry: id })).isError,
+    ).toBe(true);
+    expect((await call(editor, 'get_proposal', { id: proposed.proposalId })).structuredContent.state).toBe(
+      'accepted',
+    );
+    await tab.cancel();
   });
 });

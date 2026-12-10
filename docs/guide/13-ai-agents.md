@@ -6,7 +6,7 @@ Connect an AI agent (**Claude Code**, **Codex**, Cursor or any client that speak
 
 Classic site builders offer, at best, a built-in assistant with a few ready-made actions. Here, the agent of your choice gets the real Studio, with its rules and its checks, under your control.
 
-> **What an agent can do today.** It **reads** your sites (structure, texts, styles per screen size, design system, checks) and **changes** them through the same operations as the interface: every change it makes appears in the canvas and is undone with <kbd>⌘</kbd> <kbd>Z</kbd>. If you allow it, it also **looks at the pages** and **measures** them at any screen width, to adjust a detail to the pixel.
+> **What an agent can do today.** It **reads** your sites (structure, texts, styles per screen size, design system, checks, collection entries) and **changes** them through the same operations as the interface, entries and media included: every change it makes appears in the canvas and is undone with <kbd>⌘</kbd> <kbd>Z</kbd>. If you allow it, it also **looks at the pages** and **measures** them at any screen width, to adjust a detail to the pixel.
 
 This chapter is different from [the AI assistant](10-ai-assistant.md): the assistant is built into the Studio and calls an AI provider configured on the server; an agent is a program you run yourself, which calls the Studio.
 
@@ -38,9 +38,9 @@ An agent needs an **access key**. Create one per agent (or per computer): you ca
    | Access | The agent may |
    |---|---|
    | **Read only** | read the sites, change nothing |
-   | **Content** | change texts, links and media of the elements |
+   | **Content** | change texts, links and media of the elements, and the entries of the collections |
    | **Design** (default) | change content, styles, design system, structure and pages; not the site settings nor the media library |
-   | **Full** | everything the Studio allows, but publishing |
+   | **Full** | everything the Studio allows, but publishing; the only access that adds media files |
 
 5. **Changes**: **Applied at once** (default: you see them and undo them in the Studio) or **Proposed**: each change waits for your approval.
 6. Click **Create the key**.
@@ -84,6 +84,7 @@ Talk to the agent as to a colleague who knows the Studio:
 - "On mobile, reduce the hero heading to 36 px and the spacing above it to 24 px."
 - "Every button whose link still points to `#` should go to the Contact page."
 - "Check the site and fix what you can; tell me what is left for me."
+- "Add these three events to the Events collection, with the photos of this folder."
 - "Look at the home page at 375 px: does anything overflow? Fix it and show me the before and after."
 
 The agent finds the projects, the pages, the elements and the components by itself, and groups the operations of one request in a **batch**: all are applied, or none. It reads the **saved** version of the site: save (<kbd>⌘</kbd> <kbd>S</kbd>) before asking it about your latest changes.
@@ -96,6 +97,11 @@ The agent finds the projects, the pages, the elements and the components by itse
   - it **removes** a page, the header or footer, a component, a collection, a menu, a media, or changes the redirects, or it removes more than 20 elements;
   - **you have unsaved changes**: the agent never writes under your feet. **Save and apply** saves your work, then applies the batch.
 - **Editor mode.** On a project handed over to an editor, the agent is held to the same rules as the editor: content only, in the editable regions.
+
+## Entries and media
+
+- **Entries.** An agent reads, adds and changes the entries of your [collections](11-content.md), checked as in the Studio (required fields, dates, references). They are saved **at once**: they are not part of the page history, so <kbd>⌘</kbd> <kbd>Z</kbd> does not undo them; a changed entry keeps its **previous version**, restorable in the Content space. The Content space and the canvas show them as soon as they are saved, and a message names the agent. **Deleting** an entry is always a proposal.
+- **Media.** With **Full** access, an agent adds images, fonts or documents to the media library, from a file of its computer or from an `https://` address, checked as your own imports (type, size, SVG without script). Their addition follows the key's setting (applied, or proposed).
 
 ## Letting the agent see the pages
 

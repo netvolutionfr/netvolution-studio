@@ -6,7 +6,7 @@ Connectez un agent IA (**Claude Code**, **Codex**, Cursor ou tout client qui par
 
 Les créateurs de sites classiques proposent, au mieux, un assistant intégré avec quelques actions toutes faites. Ici, l’agent de votre choix dispose du vrai Studio, avec ses règles et ses vérifications, sous votre contrôle.
 
-> **Ce qu’un agent peut faire aujourd’hui.** Il **lit** vos sites (structure, textes, styles par taille d’écran, design system, vérifications) et les **modifie** par les mêmes opérations que l’interface : chaque modification apparaît dans le canevas et s’annule avec <kbd>⌘</kbd> <kbd>Z</kbd>. Si vous l’y autorisez, il **regarde aussi les pages** et les **mesure** à n’importe quelle largeur d’écran, pour ajuster un détail au pixel près.
+> **Ce qu’un agent peut faire aujourd’hui.** Il **lit** vos sites (structure, textes, styles par taille d’écran, design system, vérifications, fiches des collections) et les **modifie** par les mêmes opérations que l’interface, fiches et médias compris : chaque modification apparaît dans le canevas et s’annule avec <kbd>⌘</kbd> <kbd>Z</kbd>. Si vous l’y autorisez, il **regarde aussi les pages** et les **mesure** à n’importe quelle largeur d’écran, pour ajuster un détail au pixel près.
 
 Ce chapitre est différent de [l’assistant IA](10-ai-assistant.md) : l’assistant est intégré au Studio et appelle un fournisseur d’IA configuré sur le serveur ; un agent est un programme que vous lancez vous-même, et qui appelle le Studio.
 
@@ -38,9 +38,9 @@ Un agent a besoin d’une **clé d’accès**. Créez-en une par agent (ou par o
    | Accès | L’agent peut |
    |---|---|
    | **Lecture seule** | lire les sites, sans rien changer |
-   | **Contenu** | changer les textes, liens et médias des éléments |
+   | **Contenu** | changer les textes, liens et médias des éléments, et les fiches des collections |
    | **Design** (par défaut) | changer le contenu, les styles, le design system, la structure et les pages ; pas les réglages du site ni la médiathèque |
-   | **Complet** | tout ce que permet le Studio, sauf publier |
+   | **Complet** | tout ce que permet le Studio, sauf publier ; le seul accès qui ajoute des fichiers médias |
 
 5. **Modifications** : **Appliquées tout de suite** (par défaut : vous les voyez et les annulez dans le Studio) ou **Proposées** : chaque modification attend votre accord.
 6. Cliquez sur **Créer la clé**.
@@ -84,6 +84,7 @@ Parlez à l’agent comme à un collègue qui connaît le Studio :
 - « Sur mobile, réduis le titre du hero à 36 px et l’espace au-dessus à 24 px. »
 - « Tous les boutons dont le lien pointe encore vers `#` doivent mener à la page Contact. »
 - « Vérifie le site et corrige ce que tu peux ; dis-moi ce qui reste pour moi. »
+- « Ajoute ces trois événements à la collection Événements, avec les photos de ce dossier. »
 - « Regarde la page d’accueil à 375 px : est-ce que quelque chose déborde ? Corrige et montre-moi l’avant et l’après. »
 
 L’agent trouve seul les projets, les pages, les éléments et les composants, et regroupe les opérations d’une demande en un **lot** : toutes sont appliquées, ou aucune. Il lit la version **enregistrée** du site : enregistrez (<kbd>⌘</kbd> <kbd>S</kbd>) avant de l’interroger sur vos derniers changements.
@@ -96,6 +97,11 @@ L’agent trouve seul les projets, les pages, les éléments et les composants, 
   - il **supprime** une page, le header ou le footer, un composant, une collection, un menu, un média, ou change les redirections, ou il supprime plus de 20 éléments ;
   - **vous avez des modifications non enregistrées** : l’agent n’écrit jamais sous vos pieds. **Enregistrer et appliquer** enregistre votre travail, puis applique le lot.
 - **Mode Éditeur.** Sur un projet confié à un éditeur, l’agent est tenu aux mêmes règles que l’éditeur : le contenu seulement, dans les zones modifiables.
+
+## Fiches et médias
+
+- **Fiches.** Un agent lit, ajoute et modifie les fiches de vos [collections](11-content.md), vérifiées comme dans le Studio (champs obligatoires, dates, références). Elles sont enregistrées **tout de suite** : elles ne font pas partie de l’historique de la page, donc <kbd>⌘</kbd> <kbd>Z</kbd> ne les annule pas ; une fiche modifiée garde sa **version précédente**, restaurable dans l’espace Contenu. L’espace Contenu et le canevas les affichent dès leur enregistrement, et un message nomme l’agent. **Supprimer** une fiche est toujours une proposition.
+- **Médias.** Avec l’accès **Complet**, un agent ajoute des images, polices ou documents à la médiathèque, depuis un fichier de son ordinateur ou une adresse `https://`, vérifiés comme vos propres imports (type, taille, SVG sans script). Leur ajout suit le réglage de la clé (appliqué, ou proposé).
 
 ## Laisser l’agent voir les pages
 

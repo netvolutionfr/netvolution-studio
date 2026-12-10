@@ -14,6 +14,7 @@ import {
   reportPresence,
   updateMcp,
 } from './api.ts';
+import { AGENT_ENTRIES, ENTRIES_CHANGED } from './entries.ts';
 import { getSession, save, setSession } from './persistence.ts';
 import { ReviewDialog } from './Review.tsx';
 import { useEditor, useStore } from './store.ts';
@@ -64,7 +65,12 @@ export function AgentSync() {
       const event = JSON.parse(e.data) as ProjectEvent;
       if (event.type === 'changed') void follow(event).catch(() => undefined);
       else if (event.type === 'browserRequest') setAsking(event.by);
-      else void refresh();
+      else if (event.type === 'entries') {
+        window.dispatchEvent(new Event(AGENT_ENTRIES));
+        window.dispatchEvent(new Event(ENTRIES_CHANGED));
+        setSession({ notice: t('agents.entriesChanged', { label: event.label }) });
+        void refresh();
+      } else void refresh();
     };
     return () => source.close();
   }, [id, client, store, follow, refresh]);

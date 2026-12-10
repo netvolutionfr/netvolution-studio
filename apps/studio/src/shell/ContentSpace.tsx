@@ -24,7 +24,7 @@ import {
   uploadMedia,
 } from './api.ts';
 import { CollectionDialog } from './CollectionDialog.tsx';
-import { ENTRIES_CHANGED } from './entries.ts';
+import { AGENT_ENTRIES, ENTRIES_CHANGED } from './entries.ts';
 import { getSession, save } from './persistence.ts';
 import { RichTextField } from './RichTextField.tsx';
 import { useEditor, useStore } from './store.ts';
@@ -128,7 +128,12 @@ function Entries({ collection, onStructure }: { collection: Collection; onStruct
     }
   }, [projectId, collection.id]);
   useEffect(() => {
-    if (!unsaved) void load();
+    if (unsaved) return;
+    void load();
+    // An agent's changes (MC-07).
+    const reload = () => void load();
+    window.addEventListener(AGENT_ENTRIES, reload);
+    return () => window.removeEventListener(AGENT_ENTRIES, reload);
   }, [load, unsaved]);
 
   if (unsaved)

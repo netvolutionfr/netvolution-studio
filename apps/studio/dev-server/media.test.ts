@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkSvg, guessFont } from './media.ts';
+import { checkSvg, guessFont, imageSize } from './media.ts';
 
 const ok =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4" fill="#1d4ed8"/></svg>';
@@ -65,5 +65,35 @@ describe('guessFont (ADR-0018)', () => {
     });
     expect(guessFont('PlayfairDisplay-Regular.woff2').family).toBe('Playfair Display');
     expect(guessFont('<script>.woff2').family).toBe('Script');
+  });
+});
+
+describe("image size from the header (agents' imports, MC-07)", () => {
+  it('reads PNG, JPEG, WebP, AVIF and SVG', async () => {
+    const { readFile, readdir } = await import('node:fs/promises');
+    const { join } = await import('node:path');
+    const dir = join(import.meta.dirname, '../../../fixtures/media');
+    const files = (await readdir(dir)).filter((f) => /\.(png|jpe?g|webp|avif)$/.test(f));
+    expect(files.length).toBeGreaterThan(0);
+    const types: Record<string, string> = {
+      png: 'image/png',
+      jpg: 'image/jpeg',
+      jpeg: 'image/jpeg',
+      webp: 'image/webp',
+      avif: 'image/avif',
+    };
+    for (const f of files) {
+      const size = imageSize(await readFile(join(dir, f)), types[f.split('.').pop() as string] as string);
+      expect(size, f).not.toBeNull();
+    }
+    expect(imageSize(Buffer.from('<svg width="120" height="40px"></svg>'), 'image/svg+xml')).toEqual({
+      width: 120,
+      height: 40,
+    });
+    expect(imageSize(Buffer.from('<svg viewBox="0 0 24 12" width="100%"></svg>'), 'image/svg+xml')).toEqual({
+      width: 24,
+      height: 12,
+    });
+    expect(imageSize(Buffer.from([0x89, 0x50]), 'image/png')).toBeNull();
   });
 });

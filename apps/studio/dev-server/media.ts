@@ -151,3 +151,59 @@ export const cleanName = (name: string | null) =>
     .replace(/[\p{Cc}\p{Cf}]/gu, '')
     .trim()
     .slice(0, 200);
+
+/**
+ * Pixel size of an image read from its header, for a file that does not come from the browser (an
+ * AI agent's import, MC-07). SVG: width and height in px, else the viewBox. Null when unreadable.
+ */
+export function imageSize(b: Buffer, mime: string): { width: number; height: number } | null {
+  const size = (width: number, height: number) =>
+    [width, height].every((n) => Number.isInteger(n) && n > 0 && n <= 20000) ? { width, height } : null;
+  try {
+    switch (mime) {
+      case 'image/png':
+        return size(b.readUInt32BE(16), b.readUInt32BE(20));
+      case 'image/jpeg':
+        // Markers up to a start of frame (SOF0 to SOF15, except DHT, JPG and DAC).
+        for (let i = 2; i + 9 < b.length; ) {
+          if (b[i] !== 0xff) return null;
+          const marker = b[i + 1] as number;
+          if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker))
+            return size(b.readUInt16BE(i + 7), b.readUInt16BE(i + 5));
+          i += 2 + b.readUInt16BE(i + 2);
+        }
+        return null;
+      case 'image/webp': {
+        const chunk = b.toString('latin1', 12, 16);
+        if (chunk === 'VP8 ') return size(b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff);
+        if (chunk === 'VP8L') {
+          const bits = b.readUInt32LE(21);
+          return size((bits & 0x3fff) + 1, ((bits >> 14) & 0x3fff) + 1);
+        }
+        if (chunk === 'VP8X') return size(b.readUIntLE(24, 3) + 1, b.readUIntLE(27, 3) + 1);
+        return null;
+      }
+      case 'image/avif': {
+        // ponytail: first `ispe` box (the primary image in practice), no full box parsing.
+        const at = b.indexOf('ispe', 0, 'latin1');
+        return at < 0 ? null : size(b.readUInt32BE(at + 8), b.readUInt32BE(at + 12));
+      }
+      case 'image/svg+xml': {
+        const tag = /<svg[^>]*>/i.exec(b.toString('utf8'))?.[0] ?? '';
+        const attr = (name: string) => new RegExp(`\\s${name}\\s*=\\s*["']([^"']*)["']`, 'i').exec(tag)?.[1];
+        const px = (v: string | undefined) =>
+          v && /^\s*[\d.]+\s*(px)?\s*$/.test(v) ? Math.round(Number.parseFloat(v)) : NaN;
+        const [width, height] = [px(attr('width')), px(attr('height'))];
+        if (width > 0 && height > 0) return size(width, height);
+        const box = attr('viewBox')
+          ?.trim()
+          .split(/[\s,]+/)
+          .map(Number);
+        return box?.length === 4 ? size(Math.round(box[2] as number), Math.round(box[3] as number)) : null;
+      }
+    }
+  } catch {
+    // truncated header
+  }
+  return null;
+}

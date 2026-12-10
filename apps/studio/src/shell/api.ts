@@ -423,7 +423,8 @@ export type ProjectEvent =
   | { type: 'changed'; by: string; label: string; commands: string[]; version: string }
   | { type: 'proposal'; id: string }
   | { type: 'proposalClosed'; id: string; accepted: boolean }
-  | { type: 'browserRequest'; by: string };
+  | { type: 'browserRequest'; by: string }
+  | { type: 'entries'; by: string; label: string };
 export const projectEvents = (id: string, client: string) =>
   new EventSource(project(id, `/events?client=${encodeURIComponent(client)}`));
 export const reportPresence = (id: string, client: string, dirty: boolean) =>

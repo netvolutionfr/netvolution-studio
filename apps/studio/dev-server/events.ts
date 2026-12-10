@@ -8,7 +8,9 @@ export type ProjectEvent =
   | { type: 'proposal'; id: string }
   | { type: 'proposalClosed'; id: string; accepted: boolean }
   /** An agent asked to look at the pages, the browser is not allowed yet (MC-08). */
-  | { type: 'browserRequest'; by: string };
+  | { type: 'browserRequest'; by: string }
+  /** An agent changed collection entries (MC-07): the Studio reads them again. */
+  | { type: 'entries'; by: string; label: string };
 
 type Client = { res: ServerResponse; dirty: boolean };
 const PING = 25_000;
