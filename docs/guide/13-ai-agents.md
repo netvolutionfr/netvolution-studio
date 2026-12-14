@@ -26,9 +26,23 @@ Untick the box to disconnect every agent at once.
 
 ![The AI agents window: connection allowed, a key just created and the configurations to copy](images/agents.png)
 
-## Creating an access key
+## Connecting Claude Code or Codex in one click
 
-An agent needs an **access key**. Create one per agent (or per computer): you can then revoke one without touching the others.
+With **Claude Code** or **Codex** installed on this computer, you have nothing to copy:
+
+1. In **Connect an agent**, choose the **Access** and the **Changes** (see the table below).
+2. Click **Connect** next to the agent. The Studio creates a key for it and adds itself to the agent's own settings (`~/.claude.json` for Claude Code, `~/.codex/config.toml` for Codex, in your user folder, on macOS, Windows and Linux alike).
+3. **Restart the agent**: quit every open session, then start it again. It finds the Studio by itself.
+
+The line says **Connected** with the access given. **Reconnect** gives the agent a new key (with the access now chosen) and revokes the previous one; **Disconnect** removes the Studio from the agent's settings and revokes its key. Revoking its key in **Access keys** does the same.
+
+The Studio changes only its own entry in these files, and reads each file back before keeping it: if it cannot do so without touching the rest (a file it does not understand, for instance), it leaves the file as it was and says so. Use then a key of your own (next section).
+
+"Not found on this computer": the agent is not installed, or has never been opened. Install it, open it once, then come back.
+
+## Other agents: creating an access key
+
+Any other MCP client (Cursor, Claude Desktop…), or an agent on which you prefer to set things yourself, needs an **access key**. Create one per agent (or per computer): you can then revoke one without touching the others.
 
 1. In **Access keys**, give the key a **Name** that says who uses it: "Claude Code on my laptop".
 2. **Projects**: all, or only some (the agent will not even see the others).
@@ -53,11 +67,12 @@ The key (`nsk_…`) is shown **only once**. Copy it, or copy directly the config
 claude mcp add --transport http netvolution-studio http://127.0.0.1:47320/mcp --header "Authorization: Bearer nsk_…"
 ```
 
-**Codex**: the key stays in an environment variable, outside Codex's configuration file:
+**Codex**: at the end of `~/.codex/config.toml` (`%USERPROFILE%\.codex\config.toml` on Windows):
 
-```sh
-export NS_MCP_KEY=nsk_…
-codex mcp add netvolution-studio --url http://127.0.0.1:47320/mcp --bearer-token-env-var NS_MCP_KEY
+```toml
+[mcp_servers.netvolution-studio]
+url = "http://127.0.0.1:47320/mcp"
+http_headers = { Authorization = "Bearer nsk_…" }
 ```
 
 **Other clients** (Cursor…): the **Other clients (JSON)** block goes into their MCP configuration file. A client that only knows local commands (Claude Desktop's configuration file, for instance) goes through the `mcp-remote` bridge:
@@ -130,6 +145,9 @@ For this, the Studio opens **Google Chrome** (or Microsoft Edge) **in the backgr
 | Symptom | Cause and solution |
 |---|---|
 | The agent cannot connect | The Studio is closed, the connection is not allowed, or the application was not restarted after enabling: open **AI agents** and read the message under the box |
+| "Connect" refuses to change the agent's settings | Its file holds something the Studio does not edit safely: create a key and add the server by hand (above) |
+| Codex says "initialization failed" | Codex was not restarted after the connection: quit every Codex session (terminal, application, editor) and start it again |
+| Codex answers without going through the Studio (it reads files, or says it has no such tool) | In the first session after a connection, Codex may start without the Studio's tools: open a new session, and name the server in your request ("with the netvolution-studio MCP server…") |
 | "A valid access key is required" | The key was miscopied, revoked or has expired: create another one |
 | The agent does not find a project | Its key is limited to other projects: create a key for this project |
 | The agent does not see your latest changes | It reads the saved version: save |

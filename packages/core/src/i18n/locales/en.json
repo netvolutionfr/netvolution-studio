@@ -1265,7 +1265,9 @@
     "entriesLimit": "{{max}} entries at most per collection",
     "fieldType": "The type of the field “{{field}}” ({{collection}}) cannot be changed: add a new field instead",
     "referenceMissing": "Field “{{field}}”: the referenced entry does not exist",
-    "noPrevious": "No previous version to restore"
+    "noPrevious": "No previous version to restore",
+    "mcpClientMissing": "{{client}} was not found on this computer: install it, open it once, then connect it.",
+    "mcpClientFile": "The configuration of {{client}} ({{file}}) could not be updated safely, so it was left as it was. Create a key below and add the server by hand."
   },
   "components": {
     "accordionItem": {
@@ -1933,6 +1935,16 @@
     "browserRequest": "{{by}} asks to look at the pages (opens Chrome in the background)",
     "allow": "Allow",
     "removeEntry": "remove the entry “{{slug}}” (collection {{collection}})",
-    "entriesChanged": "{{label}} (saved by an agent)"
+    "entriesChanged": "{{label}} (saved by an agent)",
+    "clients": "Connect an agent",
+    "clientsHint": "The Studio adds itself to the agent’s settings with a new key. Restart the agent afterwards.",
+    "connect": "Connect",
+    "reconnect": "Reconnect",
+    "disconnect": "Disconnect",
+    "connected": "Connected ({{access}})",
+    "notDetected": "Not found on this computer",
+    "connectedDone": "{{client}} is connected. Restart it (quit every open session) to reach the Studio.",
+    "disconnectConfirm": "Disconnect {{client}}? The Studio removes itself from its settings and revokes its key.",
+    "codexConfig": "Codex (~/.codex/config.toml)"
   }
 }

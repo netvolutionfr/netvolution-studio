@@ -3,7 +3,7 @@
 **Document:** `docs/specifications/09-mcp.md`
 **Version:** 1.1 (decisions of §8)
 **Depends on:** `03-creative-studio.md` (CS-08 to CS-11), `07-editor-mode.md`, `08-content-collections.md`, ADR-0013 (catalog, batches, log), ADR-0014 (AI providers), ADR-0028 (desktop application)
-**Decision:** [ADR-0033](../architecture/adr/ADR-0033-mcp-server.md) (accepted) · **Delivered (MCP-A to MCP-D)**
+**Decision:** [ADR-0033](../architecture/adr/ADR-0033-mcp-server.md) (accepted) · **Delivered (MCP-A to MCP-E)**
 
 ## 1. Starting point
 
@@ -99,6 +99,13 @@
 - Each MCP request is recorded in `data/mcp-log.jsonl`: date, key name, tool, project, number of calls, status or error code, duration. **Never** parameters or content.
 - History entries and the operation log carry the origin `mcp` and the key name (ADR-0013).
 
+### MC-10 — Connecting a client in one click (batch MCP-E)
+
+- The settings list the clients the Studio connects itself: **Claude Code** (`~/.claude.json`, user scope, `$CLAUDE_CONFIG_DIR` if set) and **Codex** (`~/.codex/config.toml`, `$CODEX_HOME` if set). A client is *detected* when that file (Claude Code) or folder (Codex) exists; otherwise its button is off.
+- **Connect** takes an access preset and a policy, creates a key for all projects named after the client and marked with it, and writes the server entry `netvolution-studio` (URL and `Authorization` header) into the client's file. Then the client's previous key, if any, is revoked (**Reconnect**). **Disconnect**, or revoking the key, removes the entry; the key is revoked even if the file cannot be changed.
+- Only our entry changes. Codex: the `[mcp_servers.netvolution-studio]` table and its sub-tables are replaced as text, then the file is parsed again (`smol-toml`, already in the dependency tree through Astro) and kept only if our entry is exactly the intended one and every other value is unchanged. Claude Code: the JSON is rewritten with our entry, and any `netvolution-studio` entry of a single folder (local scope, which would hide ours) is removed. An unreadable file, or one that does not pass the check, is left as it was: the key is revoked and the Studio says to add the server by hand.
+- Writes are atomic (temporary file, then rename) and keep the file's permissions. The client must be restarted to read its configuration.
+
 ## 4. Out of scope
 
 - Remote or hosted MCP server, OAuth 2.1, accounts (CLAUDE §2, §8).
@@ -114,6 +121,7 @@
 | **MCP-B** (delivered) | `describe_command`, `preview_batch`, `apply_batch`, `revert_batch`, `get_proposal`, rules MC-03, project event channel, live display and proposals (MC-05, MC-06), access presets and approval policy of the keys | the agent adds a section to a page open in the Studio; the designer sees it appear and undoes it |
 | **MCP-C** (delivered) | `render`, `measure` (MC-08), after measuring startup time and memory of the headless browser (ADR-0033 §6) | the agent corrects a spacing at 375 px and shows the before/after |
 | **MCP-D** (delivered) | Collection entries and media import (MC-07) | the agent adds three events to the catalog demonstration |
+| **MCP-E** (delivered) | One-click connection of Claude Code and Codex (MC-10), Codex configuration without environment variable | from the AI agents window, Codex is connected, restarted, and lists the projects |
 
 Each batch updates the guide (both languages) and keeps `npm run check`, the demonstrations and the fidelity bench green.
 
@@ -128,6 +136,7 @@ Each batch updates the guide (both languages) and keeps `npm run check`, the dem
 - An applied batch reaches an open tab as one history entry, undone by ⌘Z; with unsaved changes in the tab, it becomes a proposal and accepting it saves first.
 - The MCP log contains no text of the site (checked by a test, like the AI log).
 - No key, hash or MCP setting in an export (checked by a test).
+- Connecting Codex writes a working key into its `config.toml` and keeps every other line's value; reconnecting revokes the previous key; revoking removes the entry; a file that does not parse is left untouched and no key remains (MC-10).
 
 ## 7. Documentation
 

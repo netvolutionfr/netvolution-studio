@@ -4,7 +4,7 @@
 // of the Atelier Nord template in that language (ADR-0024).
 // Usage: npm run guide:screenshots [en|fr]
 import { execFileSync } from 'node:child_process';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { LOCALES } from '@ns/core';
@@ -321,10 +321,16 @@ async function capture(browser: Browser, url: string, lang: Lang) {
     const before = await revoke.count();
     await revoke.first().click();
     await page.waitForFunction(
-      ([n]) => document.querySelectorAll('.agents-keys li').length < (n as number),
+      ([n]) => document.querySelectorAll('.agents-keys:not(.agents-clients) li').length < (n as number),
       [before],
     );
   }
+  // One-click connection (MC-10), into the temporary home folder of this instance.
+  await agents
+    .locator('.agents-clients li', { hasText: 'Codex' })
+    .getByRole('button', { name: t('Connecter'), exact: true })
+    .click();
+  await agents.getByText(L('Connecté (design)', 'Connected (design)')).waitFor({ timeout: 3000 });
   await agents
     .getByLabel(t('Nom'), { exact: true })
     .fill(L('Claude Code sur mon portable', 'Claude Code on my laptop'));
@@ -338,6 +344,8 @@ async function capture(browser: Browser, url: string, lang: Lang) {
 step('Building the Studio');
 execFileSync('npm', ['run', 'build', '-w', '@ns/studio'], { cwd: repo, stdio: 'pipe' });
 const work = await mkdtemp(join(tmpdir(), 'ns-guide-'));
+await mkdir(join(work, 'home/.codex'), { recursive: true });
+await writeFile(join(work, 'home/.claude.json'), '{}\n');
 const app = await serve(join(repo, 'apps/studio/dist'), {
   middleware: createApi({
     dataDir: join(work, 'data'),
@@ -346,8 +354,9 @@ const app = await serve(join(repo, 'apps/studio/dist'), {
     fontsDir: join(repo, 'fonts'),
     // Simulated provider (deterministic, no network) for the assistant chapter.
     ai: aiConfigFromEnv({ NS_AI_PROVIDER: 'simulated' }),
-    // AI agents chapter (ADR-0033): settings and keys of this temporary instance.
-    mcp: {},
+    // AI agents chapter (ADR-0033): settings and keys of this temporary instance, and the clients'
+    // configurations in a temporary home folder (MC-10).
+    mcp: { home: join(work, 'home') },
   }),
 });
 const browser = await chromium.launch();

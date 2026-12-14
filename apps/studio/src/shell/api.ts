@@ -378,7 +378,10 @@ export type McpKey = {
   policy: 'apply' | 'propose';
   createdAt: string;
   expiresAt?: string;
+  /** Written by the Studio into this client's configuration (MC-10). */
+  client?: McpClientId;
 };
+export type McpClientId = 'claude-code' | 'codex';
 export type McpStatus = {
   available: boolean;
   enabled: boolean;
@@ -390,6 +393,8 @@ export type McpStatus = {
   /** Agents may open Chrome in the background to look at the pages (MC-08). */
   browser: boolean;
   keys: McpKey[];
+  /** The clients the Studio connects in one click (MC-10). */
+  clients: { id: McpClientId; name: string; detected: boolean }[];
 };
 export const mcpStatus = async () => (await (await call('./api/mcp')).json()) as McpStatus;
 export const updateMcp = async (patch: { enabled?: boolean; port?: number; browser?: boolean }) =>
@@ -406,6 +411,17 @@ export const createMcpKey = async (input: {
   (await (
     await call('./api/mcp/keys', { method: 'POST', headers: HEADERS, body: JSON.stringify(input) })
   ).json()) as { key: McpKey; secret: string };
+export const connectMcpClient = async (
+  client: McpClientId,
+  input: { permissions: string[]; policy: 'apply' | 'propose' },
+) =>
+  (await (
+    await call(`./api/mcp/clients/${client}`, {
+      method: 'POST',
+      headers: HEADERS,
+      body: JSON.stringify(input),
+    })
+  ).json()) as { key: McpKey };
 export const revokeMcpKey = async (id: string) =>
   void (await call(`./api/mcp/keys/${encodeURIComponent(id)}`, { method: 'DELETE', headers: HEADERS }));
 

@@ -26,9 +26,23 @@ Décochez la case pour déconnecter tous les agents d’un coup.
 
 ![La fenêtre Agents IA : connexion autorisée, une clé tout juste créée et les configurations à copier](images/agents.png)
 
-## Créer une clé d’accès
+## Connecter Claude Code ou Codex en un clic
 
-Un agent a besoin d’une **clé d’accès**. Créez-en une par agent (ou par ordinateur) : vous pourrez en révoquer une sans toucher aux autres.
+Si **Claude Code** ou **Codex** est installé sur cet ordinateur, vous n’avez rien à copier :
+
+1. Dans **Connecter un agent**, choisissez l’**Accès** et les **Modifications** (voir le tableau plus bas).
+2. Cliquez sur **Connecter** à côté de l’agent. Le Studio lui crée une clé et s’ajoute aux réglages de l’agent lui-même (`~/.claude.json` pour Claude Code, `~/.codex/config.toml` pour Codex, dans votre dossier utilisateur, sous macOS, Windows et Linux).
+3. **Relancez l’agent** : quittez toutes ses sessions ouvertes, puis redémarrez-le. Il trouve le Studio tout seul.
+
+La ligne indique **Connecté** avec l’accès donné. **Reconnecter** donne à l’agent une nouvelle clé (avec l’accès choisi maintenant) et révoque la précédente ; **Déconnecter** retire le Studio des réglages de l’agent et révoque sa clé. Révoquer sa clé dans **Clés d’accès** fait de même.
+
+Le Studio ne modifie que sa propre entrée dans ces fichiers, et relit chaque fichier avant de le garder : s’il ne peut pas le faire sans toucher au reste (un fichier qu’il ne comprend pas, par exemple), il laisse le fichier tel quel et le dit. Utilisez alors une clé à vous (section suivante).
+
+« Introuvable sur cet ordinateur » : l’agent n’est pas installé, ou n’a jamais été ouvert. Installez-le, ouvrez-le une fois, puis revenez.
+
+## Autres agents : créer une clé d’accès
+
+Tout autre client MCP (Cursor, Claude Desktop…), ou un agent que vous préférez régler vous-même, a besoin d’une **clé d’accès**. Créez-en une par agent (ou par ordinateur) : vous pourrez en révoquer une sans toucher aux autres.
 
 1. Dans **Clés d’accès**, donnez à la clé un **Nom** qui dit qui l’utilise : « Claude Code sur mon portable ».
 2. **Projets** : tous, ou certains seulement (l’agent ne verra même pas les autres).
@@ -53,11 +67,12 @@ La clé (`nsk_…`) n’est affichée **qu’une seule fois**. Copiez-la, ou cop
 claude mcp add --transport http netvolution-studio http://127.0.0.1:47320/mcp --header "Authorization: Bearer nsk_…"
 ```
 
-**Codex** : la clé reste dans une variable d’environnement, hors du fichier de configuration de Codex :
+**Codex** : à la fin de `~/.codex/config.toml` (`%USERPROFILE%\.codex\config.toml` sous Windows) :
 
-```sh
-export NS_MCP_KEY=nsk_…
-codex mcp add netvolution-studio --url http://127.0.0.1:47320/mcp --bearer-token-env-var NS_MCP_KEY
+```toml
+[mcp_servers.netvolution-studio]
+url = "http://127.0.0.1:47320/mcp"
+http_headers = { Authorization = "Bearer nsk_…" }
 ```
 
 **Autres clients** (Cursor…) : le bloc **Autres clients (JSON)** se place dans leur fichier de configuration MCP. Un client qui ne connaît que les commandes locales (le fichier de configuration de Claude Desktop, par exemple) passe par la passerelle `mcp-remote` :
@@ -131,6 +146,9 @@ Pour cela, le Studio ouvre **Google Chrome** (ou Microsoft Edge) **en arrière-p
 |---|---|
 | L’agent ne parvient pas à se connecter | Le Studio est fermé, la connexion n’est pas autorisée, ou l’application n’a pas été redémarrée après l’activation : ouvrez **Agents IA** et lisez le message sous la case |
 | « A valid access key is required » | La clé a été mal copiée, révoquée ou a expiré : créez-en une autre |
+| **Connecter** refuse de modifier les réglages de l’agent | Son fichier contient quelque chose que le Studio ne modifie pas sans risque : créez une clé et ajoutez le serveur à la main (ci-dessus) |
+| Codex indique « initialization failed » | Codex n’a pas été relancé après la connexion : quittez toutes ses sessions (terminal, application, éditeur) et redémarrez-le |
+| Codex répond sans passer par le Studio (il lit des fichiers, ou dit ne pas avoir cet outil) | À la première session après une connexion, Codex peut démarrer sans les outils du Studio : ouvrez une nouvelle session, et nommez le serveur dans votre demande (« avec le serveur MCP netvolution-studio… ») |
 | L’agent ne trouve pas un projet | Sa clé est limitée à d’autres projets : créez une clé pour ce projet |
 | L’agent ne voit pas vos derniers changements | Il lit la version enregistrée : enregistrez |
 | L’agent dit que son lot est « proposed » | Examinez-le dans la notification en bas du canevas ; rien ne change avant que vous l’appliquiez |

@@ -1265,7 +1265,9 @@
     "entriesLimit": "{{max}} fiches au plus par collection",
     "fieldType": "Le type du champ « {{field}} » ({{collection}}) ne peut pas changer : ajoutez plutôt un nouveau champ",
     "referenceMissing": "Champ « {{field}} » : la fiche référencée n’existe pas",
-    "noPrevious": "Aucune version précédente à restaurer"
+    "noPrevious": "Aucune version précédente à restaurer",
+    "mcpClientMissing": "{{client}} est introuvable sur cet ordinateur : installez-le, ouvrez-le une fois, puis connectez-le.",
+    "mcpClientFile": "La configuration de {{client}} ({{file}}) n’a pas pu être modifiée sans risque : elle est restée telle quelle. Créez une clé ci-dessous et ajoutez le serveur à la main."
   },
   "components": {
     "accordionItem": {
@@ -1933,6 +1935,16 @@
     "browserRequest": "{{by}} demande à regarder les pages (ouvre Chrome en arrière-plan)",
     "allow": "Autoriser",
     "removeEntry": "supprimer la fiche « {{slug}} » (collection {{collection}})",
-    "entriesChanged": "{{label}} (enregistré par un agent)"
+    "entriesChanged": "{{label}} (enregistré par un agent)",
+    "clients": "Connecter un agent",
+    "clientsHint": "Le Studio s’ajoute aux réglages de l’agent avec une nouvelle clé. Relancez ensuite l’agent.",
+    "connect": "Connecter",
+    "reconnect": "Reconnecter",
+    "disconnect": "Déconnecter",
+    "connected": "Connecté ({{access}})",
+    "notDetected": "Introuvable sur cet ordinateur",
+    "connectedDone": "{{client}} est connecté. Relancez-le (quittez toutes ses sessions ouvertes) pour qu’il joigne le Studio.",
+    "disconnectConfirm": "Déconnecter {{client}} ? Le Studio se retire de ses réglages et révoque sa clé.",
+    "codexConfig": "Codex (~/.codex/config.toml)"
   }
 }

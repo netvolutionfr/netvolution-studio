@@ -137,7 +137,7 @@ server {
 
 ## Working with an AI agent
 
-The Studio is also a tool for AI agents. In the desktop application, open **AI agents** on the projects screen, allow the connection, restart once, then create an access key: the Studio gives the configuration of your client, for example with Claude Code:
+The Studio is also a tool for AI agents. In the desktop application, open **AI agents** on the projects screen, allow the connection, restart once, then click **Connect** next to Claude Code or Codex: the Studio adds itself to the agent's settings with a new key, and you restart the agent. Any other MCP client gets an access key and a configuration to copy, for example:
 
 ```sh
 claude mcp add --transport http netvolution-studio http://127.0.0.1:47320/mcp --header "Authorization: Bearer nsk_…"

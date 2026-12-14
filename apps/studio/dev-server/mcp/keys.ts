@@ -6,6 +6,7 @@ import { readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { PERMISSIONS } from '@ns/core';
 import { z } from 'zod';
+import { CLIENTS } from './clients.ts';
 
 export const DEFAULT_PORT = 47320;
 export const KEY_PERMISSIONS = ['read', ...PERMISSIONS] as const;
@@ -29,6 +30,8 @@ const keySchema = z.strictObject({
   policy: z.enum(['apply', 'propose']),
   createdAt: z.iso.datetime(),
   expiresAt: z.iso.datetime().optional(),
+  /** Written by the Studio into this client's configuration (MC-10); revoking takes it out again. */
+  client: z.enum(CLIENTS).optional(),
 });
 export type McpKey = z.infer<typeof keySchema>;
 
@@ -49,6 +52,8 @@ export const newKeySchema = keySchema.pick({
   policy: true,
   expiresAt: true,
 });
+/** What the Studio may set when connecting a client in one click (MC-10). */
+export const connectSchema = keySchema.pick({ permissions: true, policy: true });
 export const updateSettingsSchema = z
   .strictObject({ enabled: z.boolean(), port: z.number().int().min(1024).max(65535), browser: z.boolean() })
   .partial();
@@ -92,7 +97,7 @@ export function createKeyStore(dataDir: string) {
       return next;
     },
     /** Creates a key; the secret is returned here only. */
-    async create(input: z.infer<typeof newKeySchema>) {
+    async create(input: z.infer<typeof newKeySchema> & Pick<McpKey, 'client'>) {
       const settings = await read();
       const secret = `nsk_${randomBytes(32).toString('base64url')}`;
       const key: McpKey = {
@@ -105,12 +110,12 @@ export function createKeyStore(dataDir: string) {
       await write({ ...settings, keys: [...settings.keys, key] });
       return { key, secret };
     },
-    async revoke(id: string) {
+    /** Removes the given keys; returns those that existed. */
+    async revoke(...ids: string[]) {
       const settings = await read();
-      const keys = settings.keys.filter((k) => k.id !== id);
-      if (keys.length === settings.keys.length) return false;
-      await write({ ...settings, keys });
-      return true;
+      const gone = settings.keys.filter((k) => ids.includes(k.id));
+      if (gone.length) await write({ ...settings, keys: settings.keys.filter((k) => !ids.includes(k.id)) });
+      return gone;
     },
     /** The key matching an `Authorization: Bearer …` header, if valid and not expired. */
     async authenticate(header: string | undefined, now = new Date()) {

@@ -6,6 +6,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
 import { copyFile, cp, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { finished } from 'node:stream/promises';
 import { registry } from '@ns/components/definitions';
@@ -36,8 +37,17 @@ import { createEvents } from './events.ts';
 import type { Lan } from './lan.ts';
 import { createBatches } from './mcp/batches.ts';
 import { createBrowser, NoBrowser } from './mcp/browser.ts';
+import {
+  CLIENT_NAMES,
+  CLIENTS,
+  ClientConfigError,
+  type ClientId,
+  clientDetected,
+  clientFiles,
+  configureClient,
+} from './mcp/clients.ts';
 import { createMcp } from './mcp/index.ts';
-import { createKeyStore, newKeySchema, publicKey, updateSettingsSchema } from './mcp/keys.ts';
+import { connectSchema, createKeyStore, newKeySchema, publicKey, updateSettingsSchema } from './mcp/keys.ts';
 import { findPage, type ProjectSummary, ToolError } from './mcp/tools.ts';
 import {
   checkSvg,
@@ -99,6 +109,8 @@ export type ApiOptions = {
     portBusy?: boolean;
     /** A Chromium-based browser to use for render and measure; default: the installed Chrome or Edge. */
     browserPath?: string;
+    /** Home folder holding the clients' configurations (MC-10); default: the user's, with CODEX_HOME and CLAUDE_CONFIG_DIR. */
+    home?: string;
   };
 };
 
@@ -290,6 +302,9 @@ export function createApi(options: ApiOptions) {
 
   // Local MCP server (ADR-0033).
   const mcpKeys = createKeyStore(options.dataDir);
+  const mcpClientFiles = options.mcp?.home
+    ? clientFiles(options.mcp.home)
+    : clientFiles(homedir(), process.env);
   const mcpStatus = async (host: string | undefined) => {
     const settings = await mcpKeys.read();
     const fixed = options.mcp?.listenPort;
@@ -306,6 +321,13 @@ export function createApi(options: ApiOptions) {
       desktop: fixed !== undefined,
       browser: settings.browser,
       keys: settings.keys.map(publicKey),
+      clients: await Promise.all(
+        CLIENTS.map(async (id) => ({
+          id,
+          name: CLIENT_NAMES[id],
+          detected: await clientDetected(mcpClientFiles[id], id),
+        })),
+      ),
     };
   };
   const events = createEvents();
@@ -783,9 +805,44 @@ export function createApi(options: ApiOptions) {
         send(201, { key: publicKey(key), secret });
         return true;
       }
+      // POST /api/mcp/clients/:client — one-click connection (MC-10): a new key, written into the
+      // client's own configuration; the client's previous key is revoked once the file is written.
+      const connect = /^\/api\/mcp\/clients\/([a-z-]+)$/.exec(url.pathname);
+      if (connect && req.method === 'POST' && CLIENTS.includes(connect[1] as ClientId)) {
+        const client = connect[1] as ClientId;
+        const input = connectSchema.safeParse(await jsonBody(req));
+        if (!input.success) throw new HttpError(400, msg('server.mcpKey'));
+        const file = mcpClientFiles[client];
+        if (!(await clientDetected(file, client)))
+          throw new HttpError(409, msg('server.mcpClientMissing', { client: CLIENT_NAMES[client] }));
+        const previous = (await mcpKeys.read()).keys.filter((k) => k.client === client).map((k) => k.id);
+        const permissions = [...new Set(['read' as const, ...input.data.permissions])];
+        const { key, secret } = await mcpKeys.create({
+          ...input.data,
+          permissions,
+          name: CLIENT_NAMES[client],
+          projects: '*',
+          client,
+        });
+        try {
+          await configureClient(file, client, { url: (await mcpStatus(req.headers.host)).url, secret });
+        } catch (error) {
+          await mcpKeys.revoke(key.id);
+          if (error instanceof ClientConfigError)
+            throw new HttpError(409, msg('server.mcpClientFile', { client: CLIENT_NAMES[client], file }));
+          throw error;
+        }
+        await mcpKeys.revoke(...previous);
+        send(201, { key: publicKey(key) });
+        return true;
+      }
       const revoke = /^\/api\/mcp\/keys\/(k[a-z0-9]{10})$/.exec(url.pathname);
       if (revoke && req.method === 'DELETE') {
-        if (!(await mcpKeys.revoke(revoke[1] as string))) throw new HttpError(404, msg('server.mcpKey'));
+        const [gone] = await mcpKeys.revoke(revoke[1] as string);
+        if (!gone) throw new HttpError(404, msg('server.mcpKey'));
+        // A connected client loses its entry too; the key is revoked whatever happens to the file.
+        if (gone.client)
+          await configureClient(mcpClientFiles[gone.client], gone.client, null).catch(() => {});
         send(200, {});
         return true;
       }
