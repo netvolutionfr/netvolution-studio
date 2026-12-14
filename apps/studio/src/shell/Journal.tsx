@@ -16,7 +16,11 @@ export function Journal() {
             <span className="journal-meta">
               {time(r.at)} ·{' '}
               <span className={`journal-origin journal-${r.origin}`}>
-                {r.origin === 'ai' ? t('journal.ai') : t('journal.you')}
+                {r.origin === 'ai'
+                  ? t('journal.ai')
+                  : r.origin === 'mcp'
+                    ? t('journal.agent')
+                    : t('journal.you')}
               </span>
             </span>
             <strong>{r.label}</strong>

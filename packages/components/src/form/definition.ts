@@ -42,6 +42,7 @@ export const form = defineComponent({
     'position',
     'effects',
   ],
+  content: ['action', 'submitLabel'],
   fields: [
     {
       kind: 'text',

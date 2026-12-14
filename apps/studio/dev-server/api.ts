@@ -6,6 +6,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
 import { copyFile, cp, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { finished } from 'node:stream/promises';
 import { registry } from '@ns/components/definitions';
@@ -26,13 +27,38 @@ import {
   msg,
   type Site,
   serializeSite,
+  tm,
 } from '@ns/core';
 import { exportProject } from '../../../packages/export-astro/src/write.ts';
 import { type AiConfig, createAiService } from './ai/service.ts';
 import { type BuildJob, createBuilds, writeZip } from './build.ts';
 import { ContentError, type ContentStore, openContent, type StoredEntry } from './content.ts';
+import { createEvents } from './events.ts';
 import type { Lan } from './lan.ts';
-import { checkSvg, cleanName, EXT_TYPE, guessFont, MAX_UPLOAD, MEDIA_FILE, MEDIA_TYPES } from './media.ts';
+import { createBatches } from './mcp/batches.ts';
+import { createBrowser, NoBrowser } from './mcp/browser.ts';
+import {
+  CLIENT_NAMES,
+  CLIENTS,
+  ClientConfigError,
+  type ClientId,
+  clientDetected,
+  clientFiles,
+  configureClient,
+} from './mcp/clients.ts';
+import { createMcp } from './mcp/index.ts';
+import { connectSchema, createKeyStore, newKeySchema, publicKey, updateSettingsSchema } from './mcp/keys.ts';
+import { findPage, type ProjectSummary, ToolError } from './mcp/tools.ts';
+import {
+  checkSvg,
+  cleanName,
+  EXT_TYPE,
+  guessFont,
+  imageSize,
+  MAX_UPLOAD,
+  MEDIA_FILE,
+  MEDIA_TYPES,
+} from './media.ts';
 import {
   checkTarget,
   HostKeyError,
@@ -73,6 +99,19 @@ export type ApiOptions = {
   secrets?: Secrets;
   /** System file dialogs of the desktop application: saving an export where the user chooses. */
   files?: Files;
+  /**
+   * Local MCP server (ADR-0033): only where the Studio runs on the user's own machine; absent:
+   * unavailable. `listenPort`: the desktop application, whose endpoint lives on the fixed port of the
+   * settings only (`portBusy`: that port was taken at launch).
+   */
+  mcp?: {
+    listenPort?: number;
+    portBusy?: boolean;
+    /** A Chromium-based browser to use for render and measure; default: the installed Chrome or Edge. */
+    browserPath?: string;
+    /** Home folder holding the clients' configurations (MC-10); default: the user's, with CODEX_HOME and CLAUDE_CONFIG_DIR. */
+    home?: string;
+  };
 };
 
 type PublishJob = {
@@ -241,6 +280,329 @@ export function createApi(options: ApiOptions) {
       if (!(await stat(join(projectsDir, id)).catch(() => null))) return id;
     }
   };
+
+  /** Projects, most recently modified first (GET /api/projects, MCP list_projects). */
+  const projectList = async (): Promise<ProjectSummary[]> => {
+    const list: ProjectSummary[] = [];
+    for (const id of (await readdir(projectsDir)).filter((n) => PROJECT_ID.test(n))) {
+      const path = join(projectsDir, id, 'site.json');
+      const site = JSON.parse(await readFile(path, 'utf8').catch(() => 'null')) as Site | null;
+      if (!site) continue;
+      const updatedAt = (await stat(path)).mtime.toISOString();
+      list.push({
+        id,
+        name: site.name,
+        mode: site.editor?.mode ?? 'designer',
+        pages: site.pages.length,
+        updatedAt,
+      });
+    }
+    return list.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  };
+
+  // Local MCP server (ADR-0033).
+  const mcpKeys = createKeyStore(options.dataDir);
+  const mcpClientFiles = options.mcp?.home
+    ? clientFiles(options.mcp.home)
+    : clientFiles(homedir(), process.env);
+  const mcpStatus = async (host: string | undefined) => {
+    const settings = await mcpKeys.read();
+    const fixed = options.mcp?.listenPort;
+    const active = !!options.mcp && settings.enabled && (fixed === undefined || fixed === settings.port);
+    return {
+      available: !!options.mcp,
+      enabled: settings.enabled,
+      port: settings.port,
+      active,
+      // Enabled but off: the fixed port was taken at launch, or the application must restart to use it.
+      reason: !settings.enabled || active ? null : options.mcp?.portBusy ? 'portBusy' : 'restart',
+      url:
+        fixed === undefined ? `http://${host ?? '127.0.0.1'}/mcp` : `http://127.0.0.1:${settings.port}/mcp`,
+      desktop: fixed !== undefined,
+      browser: settings.browser,
+      keys: settings.keys.map(publicKey),
+      clients: await Promise.all(
+        CLIENTS.map(async (id) => ({
+          id,
+          name: CLIENT_NAMES[id],
+          detected: await clientDetected(mcpClientFiles[id], id),
+        })),
+      ),
+    };
+  };
+  const events = createEvents();
+  /**
+   * Stores an uploaded media file after the checks of ADR-0010 (type, content, size, SVG policy) and
+   * returns its `Asset`, not yet in the site (command `addAsset`). Images carry their dimensions.
+   */
+  async function storeMedia(
+    id: string,
+    mime: string,
+    content: Buffer,
+    input: { name: string | null; alt: string | null; width: number; height: number },
+  ): Promise<Asset> {
+    const dir = projectDir(id);
+    const type = MEDIA_TYPES[mime];
+    if (!type) throw new HttpError(415, msg('server.format'));
+    if (content.length > type.max) throw new HttpError(413, msg('server.fileTooLarge'));
+    if (type.kind === 'svg') {
+      const reason = checkSvg(content.toString('utf8'));
+      if (reason) throw new HttpError(415, msg('server.svg', { reason: msg(reason) }));
+    } else if (!type.sniff(content)) {
+      throw new HttpError(415, msg('server.sniff'));
+    }
+    const assetId = randomId('a', 10);
+    const file = `${assetId}.${type.ext}`;
+    const name = cleanName(input.name);
+    const meta = { id: assetId, file, ...(name && { name }) };
+    let asset: Asset;
+    if (type.kind === 'file') {
+      asset = { ...meta, kind: 'file', mime: mime as never, size: content.length };
+    } else if (type.kind === 'font') {
+      asset = {
+        ...meta,
+        kind: 'font',
+        mime: 'font/woff2',
+        size: content.length,
+        ...guessFont(meta.name ?? file),
+      };
+    } else {
+      const { width, height } = input;
+      if (![width, height].every((n) => Number.isInteger(n) && n > 0 && n <= 20000)) {
+        throw new HttpError(400, msg('server.dimensions'));
+      }
+      const alt = cleanName(input.alt).slice(0, 300);
+      asset =
+        type.kind === 'svg'
+          ? { ...meta, kind: 'svg', mime: 'image/svg+xml', width, height, ...(alt && { alt }) }
+          : { ...meta, kind: 'image', mime: mime as never, width, height, ...(alt && { alt }) };
+    }
+    await mkdir(join(dir, 'media'), { recursive: true });
+    await atomicWrite(inside(dir, 'media', file), content);
+    return asset;
+  }
+
+  /** The Studio's errors as an agent reads them (English, ADR-0024). */
+  const asTool = async <T>(work: () => Promise<T>): Promise<T> => {
+    try {
+      return await work();
+    } catch (e) {
+      if (e instanceof HttpError || e instanceof ContentError) throw new ToolError(tm(e.detail, 'en'));
+      throw e;
+    }
+  };
+
+  /** Bytes of a media an agent imports: base64 data, or an HTTPS address (bounded in size and time). */
+  async function mediaSource(input: {
+    name: string;
+    mime?: string | undefined;
+    data?: string | undefined;
+    url?: string | undefined;
+  }) {
+    const byName = EXT_TYPE[input.name.split('.').pop()?.toLowerCase() ?? ''];
+    if (input.data !== undefined) {
+      const mime = input.mime ?? byName;
+      if (!mime)
+        throw new ToolError(
+          'Give `mime`, or a `name` with a known extension (png, jpg, webp, avif, svg, woff2, pdf…).',
+        );
+      return { mime, content: Buffer.from(input.data, 'base64') };
+    }
+    const url = new URL(input.url ?? '');
+    if (url.protocol !== 'https:') throw new ToolError('Only https:// addresses are accepted.');
+    const res = await fetch(url, { signal: AbortSignal.timeout(20_000), redirect: 'follow' }).catch(
+      (e: unknown) => {
+        throw new ToolError(`Download failed: ${(e as Error).message}`);
+      },
+    );
+    if (new URL(res.url).protocol !== 'https:')
+      throw new ToolError('The address redirects outside https://.');
+    if (!res.ok || !res.body) throw new ToolError(`Download failed: HTTP ${res.status}.`);
+    const chunks: Buffer[] = [];
+    let size = 0;
+    for await (const chunk of res.body as unknown as AsyncIterable<Uint8Array>) {
+      size += chunk.length;
+      if (size > MAX_UPLOAD) throw new ToolError(`The file is larger than ${MAX_UPLOAD / 1024 / 1024} MB.`);
+      chunks.push(Buffer.from(chunk));
+    }
+    const declared = res.headers.get('content-type')?.split(';')[0]?.trim() ?? '';
+    const mime = input.mime ?? (MEDIA_TYPES[declared] ? declared : byName);
+    if (!mime) throw new ToolError(`Unsupported type "${declared}".`);
+    return { mime, content: Buffer.concat(chunks) };
+  }
+
+  /** A saved collection of a project and its entry store, synced with the saved definitions. */
+  async function entryAccess(id: string, collectionId: string) {
+    const site = JSON.parse(await readSite(id)) as Site;
+    const all: Collection[] = site.collections ?? [];
+    const collection = collectionById(site, collectionId);
+    if (!collection) throw new HttpError(404, msg('server.collection'));
+    const store = content(id);
+    store.sync(all);
+    return { site, all, collection, store };
+  }
+
+  const batches = createBatches(
+    {
+      read: async (id) => {
+        const current = await readSite(id).catch(() => null);
+        if (current === null) throw new ToolError(`No project "${id}". list_projects lists them.`);
+        return { site: JSON.parse(current) as Site, version: etagOf(current) };
+      },
+      write: async (id, site) => {
+        await syncContent(id, site);
+        return writeSite(projectDir(id), site);
+      },
+    },
+    events,
+  );
+  const browser = createBrowser({ executablePath: options.mcp?.browserPath });
+  const mcp = createMcp({
+    keys: mcpKeys,
+    active: async () => (await mcpStatus(undefined)).active,
+    logFile: join(options.dataDir, 'mcp-log.jsonl'),
+    context: (key, base) => {
+      const reaches = (id: string) => key.projects === '*' || key.projects.includes(id);
+      const project = (id: string) => {
+        if (!PROJECT_ID.test(id) || !reaches(id))
+          throw new ToolError(`No project "${id}". list_projects lists them.`);
+        return id;
+      };
+      return {
+        permissions: key.permissions,
+        preview: (id, calls) => batches.preview(project(id), calls, key),
+        apply: (id, calls, label, baseVersion) => batches.apply(project(id), calls, label, key, baseVersion),
+        revert: (id, batchId) => batches.revert(project(id), batchId, key),
+        proposal: (id) => batches.proposal(id, reaches),
+        withPage: async (id, view, work) => {
+          project(id);
+          // The user decides before a browser opens (MC-08): the open Studio asks them.
+          if (!(await mcpKeys.read()).browser) {
+            events.emit(id, { type: 'browserRequest', by: key.name });
+            throw new ToolError(
+              'The designer has not allowed agents to open a browser to look at the pages. The Studio now asks them (or: Studio > AI agents > "Allow agents to look at the pages"); retry once they agree.',
+            );
+          }
+          const { site, version } = view.calls
+            ? await batches.simulate(id, view.calls, key)
+            : await batches.read(id);
+          const pageId = findPage(site, view.page).id;
+          try {
+            return await browser.withPage(
+              { base, site, pageId, width: view.width, height: view.height },
+              (page) => work(page, { version, pageId }),
+            );
+          } catch (e) {
+            if (e instanceof NoBrowser)
+              throw new ToolError(
+                'No Google Chrome or Microsoft Edge found on this computer: render and measure need one. Ask the designer to install Chrome.',
+              );
+            throw e;
+          }
+        },
+        importMedia: async (id, input) => {
+          project(id);
+          const { mime, content } = await mediaSource(input);
+          const asset = await asTool(async () => {
+            await readSite(id);
+            const size = imageSize(content, mime);
+            return storeMedia(id, mime, content, {
+              name: input.name,
+              alt: input.alt ?? null,
+              width: input.width ?? size?.width ?? 0,
+              height: input.height ?? size?.height ?? 0,
+            });
+          });
+          const added = await batches.apply(
+            id,
+            [{ name: 'addAsset', params: { asset } }],
+            `Media: ${input.name}`,
+            key,
+            undefined,
+            true,
+          );
+          return { asset, ...added };
+        },
+        entries: (id, collectionId) => {
+          project(id);
+          const access = () => asTool(() => entryAccess(id, collectionId));
+          const valid = (site: Site, collection: Collection, input: unknown) => {
+            const checked = checkEntry(site, collection, input);
+            if (!checked.ok)
+              throw new ToolError(
+                `Invalid entry, nothing saved: ${checked.errors.map((e) => `${e.path}: ${tm(e.message, 'en')}`).join('; ')}. list_entries gives the fields.`,
+              );
+            return checked.entry;
+          };
+          const changed = (label: string) =>
+            events.emit(id, { type: 'entries', by: key.name, label: `${key.name}: ${label}` });
+          const entryId = (eid: string) => {
+            if (!entryIdSchema.safeParse(eid).success) throw new ToolError(`No entry "${eid}".`);
+            return eid;
+          };
+          return {
+            collection: async () => (await access()).collection,
+            list: async () => {
+              const { collection, store } = await access();
+              return store.list(collection);
+            },
+            get: async (eid) => {
+              const { collection, store } = await access();
+              return asTool(async () => store.get(collection, entryId(eid)));
+            },
+            create: async (input) => {
+              const { site, all, collection, store } = await access();
+              const entry = await asTool(async () =>
+                store.create(all, collection, valid(site, collection, input), randomId('e', 10)),
+              );
+              changed(`${collection.singular} ${entry.slug}`);
+              return entry;
+            },
+            update: async (eid, input) => {
+              const { site, all, collection, store } = await access();
+              const entry = await asTool(async () =>
+                store.update(all, collection, entryId(eid), valid(site, collection, input)),
+              );
+              changed(`${collection.singular} ${entry.slug}`);
+              return entry;
+            },
+            remove: async (eid) => {
+              const { collection, store } = await access();
+              const entry = await asTool(async () => store.get(collection, entryId(eid)));
+              return batches.proposeAction(
+                id,
+                key,
+                `${collection.singular} ${entry.slug}`,
+                [msg('agents.removeEntry', { collection: collection.name, slug: entry.slug })],
+                // Checked again when accepted: the collection or the references may have changed.
+                () =>
+                  asTool(async () => {
+                    const now = await entryAccess(id, collectionId);
+                    now.store.remove(now.all, now.collection, entry.id);
+                  }),
+              );
+            },
+          };
+        },
+        listProjects: async () => (await projectList()).filter((p) => reaches(p.id)),
+        loadProject: async (id) => {
+          // A project out of reach reads as a missing one: the key learns nothing of the others.
+          const current = PROJECT_ID.test(id) && reaches(id) ? await readSite(id).catch(() => null) : null;
+          if (current === null) throw new ToolError(`No project "${id}". list_projects lists them.`);
+          return { site: JSON.parse(current) as Site, version: etagOf(current) };
+        },
+        checkProject: async (id) => {
+          if (!PROJECT_ID.test(id) || !reaches(id)) throw new ToolError(`No project "${id}".`);
+          const saved = JSON.parse(await readSite(id).catch(() => 'null')) as Site | null;
+          if (!saved) throw new ToolError(`No project "${id}".`);
+          const present = new Set(await readdir(join(projectDir(id), 'media')).catch(() => []));
+          const store = content(id);
+          const all = Object.fromEntries((saved.collections ?? []).map((c) => [c.id, store.list(c)]));
+          return checkSite(saved, registry, present, all).checks;
+        },
+      };
+    },
+  });
 
   const ai = createAiService(
     options.ai ?? {
@@ -411,9 +773,81 @@ export function createApi(options: ApiOptions) {
       res.end(content);
       return true;
     }
+    if (url.pathname === '/mcp' && options.mcp) {
+      await ready;
+      await mcp(req, res);
+      return true;
+    }
     if (!url.pathname.startsWith('/api/')) return false;
     checkOrigin(req);
     await ready;
+
+    // Local MCP server (ADR-0033): settings and access keys, from the Studio only (X-NS-Request).
+    if (url.pathname === '/api/mcp' || url.pathname.startsWith('/api/mcp/')) {
+      if (url.pathname === '/api/mcp' && req.method === 'GET') {
+        send(200, await mcpStatus(req.headers.host));
+        return true;
+      }
+      if (!options.mcp) throw new HttpError(404, msg('server.route'));
+      if (url.pathname === '/api/mcp' && req.method === 'PUT') {
+        const input = updateSettingsSchema.safeParse(await jsonBody(req));
+        if (!input.success) throw new HttpError(400, msg('server.mcpSettings'));
+        await mcpKeys.update(input.data);
+        send(200, await mcpStatus(req.headers.host));
+        return true;
+      }
+      if (url.pathname === '/api/mcp/keys' && req.method === 'POST') {
+        const input = newKeySchema.safeParse(await jsonBody(req));
+        if (!input.success) throw new HttpError(400, msg('server.mcpKey'));
+        // Every key reads: the other permissions act on what it has read.
+        const permissions = [...new Set(['read' as const, ...input.data.permissions])];
+        const { key, secret } = await mcpKeys.create({ ...input.data, permissions });
+        send(201, { key: publicKey(key), secret });
+        return true;
+      }
+      // POST /api/mcp/clients/:client — one-click connection (MC-10): a new key, written into the
+      // client's own configuration; the client's previous key is revoked once the file is written.
+      const connect = /^\/api\/mcp\/clients\/([a-z-]+)$/.exec(url.pathname);
+      if (connect && req.method === 'POST' && CLIENTS.includes(connect[1] as ClientId)) {
+        const client = connect[1] as ClientId;
+        const input = connectSchema.safeParse(await jsonBody(req));
+        if (!input.success) throw new HttpError(400, msg('server.mcpKey'));
+        const file = mcpClientFiles[client];
+        if (!(await clientDetected(file, client)))
+          throw new HttpError(409, msg('server.mcpClientMissing', { client: CLIENT_NAMES[client] }));
+        const previous = (await mcpKeys.read()).keys.filter((k) => k.client === client).map((k) => k.id);
+        const permissions = [...new Set(['read' as const, ...input.data.permissions])];
+        const { key, secret } = await mcpKeys.create({
+          ...input.data,
+          permissions,
+          name: CLIENT_NAMES[client],
+          projects: '*',
+          client,
+        });
+        try {
+          await configureClient(file, client, { url: (await mcpStatus(req.headers.host)).url, secret });
+        } catch (error) {
+          await mcpKeys.revoke(key.id);
+          if (error instanceof ClientConfigError)
+            throw new HttpError(409, msg('server.mcpClientFile', { client: CLIENT_NAMES[client], file }));
+          throw error;
+        }
+        await mcpKeys.revoke(...previous);
+        send(201, { key: publicKey(key) });
+        return true;
+      }
+      const revoke = /^\/api\/mcp\/keys\/(k[a-z0-9]{10})$/.exec(url.pathname);
+      if (revoke && req.method === 'DELETE') {
+        const [gone] = await mcpKeys.revoke(revoke[1] as string);
+        if (!gone) throw new HttpError(404, msg('server.mcpKey'));
+        // A connected client loses its entry too; the key is revoked whatever happens to the file.
+        if (gone.client)
+          await configureClient(mcpClientFiles[gone.client], gone.client, null).catch(() => {});
+        send(200, {});
+        return true;
+      }
+      throw new HttpError(404, msg('server.route'));
+    }
 
     // POST /api/projects/import — an archive (GET …/archive): new project, every media file checked like an upload.
     if (url.pathname === '/api/projects/import' && req.method === 'POST') {
@@ -561,18 +995,7 @@ export function createApi(options: ApiOptions) {
     if (url.pathname === '/api/projects') {
       // GET /api/projects — most recently modified first.
       if (req.method === 'GET') {
-        const list = [];
-        for (const id of (await readdir(projectsDir)).filter((n) => PROJECT_ID.test(n))) {
-          const path = join(projectsDir, id, 'site.json');
-          const site = JSON.parse(await readFile(path, 'utf8').catch(() => 'null')) as Site | null;
-          if (!site) continue;
-          const updatedAt = (await stat(path)).mtime.toISOString();
-          list.push({ id, name: site.name, pages: site.pages.length, updatedAt });
-        }
-        send(
-          200,
-          list.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
-        );
+        send(200, await projectList());
         return true;
       }
       // POST /api/projects — body: a site (template or import, v1 accepted); the server assigns the id
@@ -859,13 +1282,10 @@ export function createApi(options: ApiOptions) {
         url.pathname,
       );
     if (entries) {
-      const id = decodeURIComponent(entries[1] as string);
-      const site = JSON.parse(await readSite(id)) as Site;
-      const all: Collection[] = site.collections ?? [];
-      const collection = collectionById(site, decodeURIComponent(entries[2] as string));
-      if (!collection) throw new HttpError(404, msg('server.collection'));
-      const store = content(id);
-      store.sync(all);
+      const { site, all, collection, store } = await entryAccess(
+        decodeURIComponent(entries[1] as string),
+        decodeURIComponent(entries[2] as string),
+      );
       const eid = entries[3] === undefined ? undefined : decodeURIComponent(entries[3]);
       if (eid !== undefined && !entryIdSchema.safeParse(eid).success)
         throw new HttpError(404, msg('server.entry'));
@@ -887,12 +1307,42 @@ export function createApi(options: ApiOptions) {
       return true;
     }
 
+    // POST /api/projects/:id/proposals/:pid { accept } — the designer decides on an agent's proposal.
+    const decision = /^\/api\/projects\/(p[a-z0-9]{10})\/proposals\/(r[a-z0-9]{10})$/.exec(url.pathname);
+    if (decision && req.method === 'POST') {
+      const [, id, proposalId] = decision as unknown as [string, string, string];
+      const { accept } = (await jsonBody(req)) as { accept?: unknown };
+      // The tab saves its own changes first: an accepted batch applies to the saved site.
+      if (accept === true && events.dirty(id)) throw new HttpError(409, msg('server.unsaved'));
+      const decided = await batches.decide(id, proposalId, accept === true);
+      if (!decided) throw new HttpError(404, msg('server.proposal'));
+      send(200, { state: decided.state, ...(decided.error && { error: decided.error }) });
+      return true;
+    }
+
     const project = /^\/api\/projects\/([^/]+)(\/[a-z]+)?$/.exec(url.pathname);
     if (project) {
       const id = decodeURIComponent(project[1] as string);
       const dir = projectDir(id);
       const action = `${req.method} ${project[2] ?? ''}`;
 
+      // Agents (ADR-0033, MC-06): the tab follows the project's changes and reports its unsaved ones.
+      if (action === 'GET /events') {
+        await readSite(id);
+        const client = url.searchParams.get('client') ?? '';
+        if (!/^[a-z0-9]{8,32}$/.test(client)) throw new HttpError(400, msg('server.route'));
+        events.subscribe(id, client, req, res);
+        return true;
+      }
+      if (action === 'POST /presence') {
+        const input = (await jsonBody(req)) as { client?: unknown; dirty?: unknown };
+        send(200, { known: events.presence(id, String(input.client), input.dirty === true) });
+        return true;
+      }
+      if (action === 'GET /proposals') {
+        send(200, batches.pending(id));
+        return true;
+      }
       if (action === 'GET ') {
         const current = await readSite(id);
         send(200, JSON.parse(current), { etag: etagOf(current) });
@@ -989,47 +1439,16 @@ export function createApi(options: ApiOptions) {
           throw new HttpError(415, msg('server.format'));
         }
         const content = await body(req, MAX_UPLOAD);
-        if (content.length > type.max) throw new HttpError(413, msg('server.fileTooLarge'));
-        if (type.kind === 'svg') {
-          const reason = checkSvg(content.toString('utf8'));
-          if (reason) throw new HttpError(415, msg('server.svg', { reason: msg(reason) }));
-        } else if (!type.sniff(content)) {
-          throw new HttpError(415, msg('server.sniff'));
-        }
-        const assetId = randomId('a', 10);
-        const file = `${assetId}.${type.ext}`;
-        const meta = {
-          id: assetId,
-          file,
-          ...(cleanName(url.searchParams.get('name')) && { name: cleanName(url.searchParams.get('name')) }),
-        };
-        let asset: Asset;
-        if (type.kind === 'file') {
-          asset = { ...meta, kind: 'file', mime: mime as never, size: content.length };
-        } else if (type.kind === 'font') {
-          asset = {
-            ...meta,
-            kind: 'font',
-            mime: 'font/woff2',
-            size: content.length,
-            ...guessFont(meta.name ?? file),
-          };
-        } else {
-          // ponytail: dimensions measured by the browser; only used for width/height attributes.
-          const width = Number(url.searchParams.get('width'));
-          const height = Number(url.searchParams.get('height'));
-          if (![width, height].every((n) => Number.isInteger(n) && n > 0 && n <= 20000)) {
-            throw new HttpError(400, msg('server.dimensions'));
-          }
-          const alt = cleanName(url.searchParams.get('alt')).slice(0, 300);
-          asset =
-            type.kind === 'svg'
-              ? { ...meta, kind: 'svg', mime: 'image/svg+xml', width, height, ...(alt && { alt }) }
-              : { ...meta, kind: 'image', mime: mime as never, width, height, ...(alt && { alt }) };
-        }
-        await mkdir(join(dir, 'media'), { recursive: true });
-        await atomicWrite(inside(dir, 'media', file), content);
-        send(201, asset);
+        const param = (name: string) => url.searchParams.get(name);
+        send(
+          201,
+          await storeMedia(id, mime, content, {
+            name: param('name'),
+            alt: param('alt'),
+            width: Number(param('width')),
+            height: Number(param('height')),
+          }),
+        );
         return true;
       }
       // POST /api/projects/:id/export — body: the site as edited (saved or not); writes a standalone

@@ -390,6 +390,7 @@
     "empty": "Aucune opération.",
     "title": "Journal des opérations",
     "ai": "IA",
+    "agent": "Agent",
     "you": "Vous"
   },
   "review": {
@@ -1028,7 +1029,8 @@
     "aiContent": "Contenu trop long",
     "videoUrl": "Adresse YouTube ou Vimeo attendue",
     "formAction": "adresse https:// attendue",
-    "fieldName": "lettres, chiffres, - et _, en commençant par une lettre"
+    "fieldName": "lettres, chiffres, - et _, en commençant par une lettre",
+    "repeatRange": "le nombre minimum d’éléments dépasse le maximum"
   },
   "checks": {
     "homeUnpublished": "La page d'accueil n'est pas publiée",
@@ -1246,6 +1248,10 @@
     "hostKeyChanged": "L’identité du serveur a changé depuis qu’elle a été acceptée : rien n’a été envoyé",
     "templateName": "Nom du modèle requis",
     "route": "Route inconnue",
+    "mcpSettings": "Réglages MCP invalides (le port doit être compris entre 1024 et 65535).",
+    "mcpKey": "Clé d’accès invalide ou inconnue.",
+    "unsaved": "Enregistrez d’abord le projet.",
+    "proposal": "Cette proposition n’existe plus, ou a déjà été tranchée.",
     "internal": "Erreur interne",
     "json": "JSON invalide",
     "lanAddress": "Aucune adresse sur le réseau local : connectez cet ordinateur à un réseau Wi-Fi ou Ethernet",
@@ -1259,7 +1265,9 @@
     "entriesLimit": "{{max}} fiches au plus par collection",
     "fieldType": "Le type du champ « {{field}} » ({{collection}}) ne peut pas changer : ajoutez plutôt un nouveau champ",
     "referenceMissing": "Champ « {{field}} » : la fiche référencée n’existe pas",
-    "noPrevious": "Aucune version précédente à restaurer"
+    "noPrevious": "Aucune version précédente à restaurer",
+    "mcpClientMissing": "{{client}} est introuvable sur cet ordinateur : installez-le, ouvrez-le une fois, puis connectez-le.",
+    "mcpClientFile": "La configuration de {{client}} ({{file}}) n’a pas pu être modifiée sans risque : elle est restée telle quelle. Créez une clé ci-dessous et ajoutez le serveur à la main."
   },
   "components": {
     "accordionItem": {
@@ -1833,5 +1841,110 @@
     "noField": "Aucun",
     "entry": "Fiche affichée",
     "noEntry": "Aucune fiche prête : textes de remplacement affichés"
+  },
+  "editorMode": {
+    "design": "Réservé au mode Conception : le rédacteur ne change que le contenu.",
+    "notEditable": "Cet élément n’est pas un contenu modifiable en mode Rédaction.",
+    "structure": "Les éléments s’ajoutent, se déplacent ou se suppriment seulement dans un conteneur répétable.",
+    "repeatModel": "Un nouvel élément doit être la copie d’un élément existant du conteneur.",
+    "repeatCount": "Ce conteneur compte entre {{min}} et {{max}} éléments.",
+    "pagesCreate": "La création de pages n’est pas autorisée en mode Rédaction pour ce projet.",
+    "pagesDelete": "La suppression de pages, ou leur retrait du site, n’est pas autorisée en mode Rédaction pour ce projet.",
+    "pageTemplate": "Une nouvelle page doit être la copie d’un modèle de page.",
+    "menus": "La modification des menus n’est pas autorisée en mode Rédaction pour ce projet.",
+    "required": "Ce contenu est obligatoire.",
+    "maxLength": "{{max}} caractères au plus."
+  },
+  "agents": {
+    "open": "Agents IA",
+    "title": "Agents IA (MCP)",
+    "intro": "Connectez un agent IA comme Claude Code ou Codex au Studio de cet ordinateur. Il travaille avec votre propre abonnement et votre modèle : le Studio n’envoie rien à personne, c’est l’agent qui vient à lui.",
+    "learnMore": "Comment ça marche",
+    "unavailable": "Les agents IA se connectent au Studio qui tourne sur votre ordinateur : l’application de bureau, ou une installation locale. Ils ne peuvent pas joindre un Studio hébergé.",
+    "enable": "Autoriser les agents IA à se connecter",
+    "active": "Les agents se connectent à",
+    "restart": "Redémarrez l’application pour utiliser le port {{port}} : les agents y retrouveront le Studio à chaque lancement.",
+    "portBusy": "Le port {{port}} est utilisé par un autre programme : choisissez un autre port, puis redémarrez l’application.",
+    "port": "Port",
+    "savePort": "Enregistrer",
+    "keys": "Clés d’accès",
+    "noKeys": "Aucune clé pour l’instant : créez-en une pour chaque agent que vous connectez.",
+    "createdTitle": "Clé « {{name}} » créée.",
+    "createdOnce": "Copiez-la maintenant : elle ne sera plus affichée.",
+    "copyKey": "Copier la clé",
+    "copy": "Copier",
+    "copied": "Copié",
+    "otherClients": "Autres clients (JSON)",
+    "allProjects": "Tous les projets",
+    "someProjects": "Certains projets seulement",
+    "createdOn": "créée le {{date}}",
+    "expiresOn": "expire le {{date}}",
+    "revoke": "Révoquer",
+    "revokeConfirm": "Révoquer la clé « {{name}} » ? L’agent qui l’utilise ne pourra plus joindre le Studio.",
+    "newKey": "Nouvelle clé d’accès",
+    "keyName": "Nom",
+    "keyNamePlaceholder": "Claude Code sur mon portable",
+    "projects": "Projets",
+    "expires": "Expiration",
+    "createKey": "Créer la clé",
+    "close": "Fermer",
+    "changed": "{{label}} (appliqué par un agent ; ⌘Z l’annule)",
+    "changedWhileEditing": "{{by}} a modifié le projet enregistré pendant que vous l’éditiez : l’enregistrement sera refusé. Écraser garde votre version et abandonne la modification de l’agent.",
+    "proposes": "{{by}} propose : {{label}}",
+    "morePending_one": "{{count}} autre en attente",
+    "morePending_other": "{{count}} autres en attente",
+    "review": "Examiner",
+    "proposalTitle": "Proposition de {{by}}",
+    "accept": "Appliquer",
+    "saveAndAccept": "Enregistrer et appliquer",
+    "proposalFailed": "La proposition ne s’applique plus au site : {{error}}",
+    "reasons": {
+      "policy": "sa clé demande votre accord",
+      "removal": "elle supprime une partie du site",
+      "manyRemovals": "elle supprime de nombreux éléments",
+      "unsavedChanges": "vous aviez des modifications non enregistrées"
+    },
+    "permissions": "Accès",
+    "presets": {
+      "read": "Lecture seule",
+      "content": "Contenu",
+      "design": "Design",
+      "full": "Complet"
+    },
+    "presetHints": {
+      "read": "Lit les sites, ne change rien.",
+      "content": "Textes, liens, médias des éléments, fiches des collections.",
+      "design": "Contenu, styles, tokens, structure, pages : tout sauf les réglages du site et la médiathèque.",
+      "full": "Tout ce que permet le Studio sauf publier, import de médias compris."
+    },
+    "policy": "Modifications",
+    "policies": {
+      "apply": "Appliquées tout de suite (vous les annulez dans le Studio)",
+      "propose": "Proposées, appliquées après votre accord"
+    },
+    "access": {
+      "read": "lecture seule",
+      "content": "contenu",
+      "design": "design",
+      "full": "complet",
+      "custom": "personnalisé"
+    },
+    "approval": "avec accord",
+    "browser": "Autoriser les agents à regarder les pages",
+    "browserHint": "Un agent voit et mesure alors les pages telles que publiées, pour ajuster un détail au pixel près. Le Studio ouvre Google Chrome (ou Microsoft Edge) en arrière-plan, invisible, avec son propre profil vide : jamais vos onglets, vos comptes ni votre historique. Il n’affiche que les pages de vos sites.",
+    "browserRequest": "{{by}} demande à regarder les pages (ouvre Chrome en arrière-plan)",
+    "allow": "Autoriser",
+    "removeEntry": "supprimer la fiche « {{slug}} » (collection {{collection}})",
+    "entriesChanged": "{{label}} (enregistré par un agent)",
+    "clients": "Connecter un agent",
+    "clientsHint": "Le Studio s’ajoute aux réglages de l’agent avec une nouvelle clé. Relancez ensuite l’agent.",
+    "connect": "Connecter",
+    "reconnect": "Reconnecter",
+    "disconnect": "Déconnecter",
+    "connected": "Connecté ({{access}})",
+    "notDetected": "Introuvable sur cet ordinateur",
+    "connectedDone": "{{client}} est connecté. Relancez-le (quittez toutes ses sessions ouvertes) pour qu’il joigne le Studio.",
+    "disconnectConfirm": "Déconnecter {{client}} ? Le Studio se retire de ses réglages et révoque sa clé.",
+    "codexConfig": "Codex (~/.codex/config.toml)"
   }
 }

@@ -390,6 +390,7 @@
     "empty": "No operations.",
     "title": "Operation log",
     "ai": "AI",
+    "agent": "Agent",
     "you": "You"
   },
   "review": {
@@ -1028,7 +1029,8 @@
     "aiContent": "Content too long",
     "videoUrl": "YouTube or Vimeo address expected",
     "formAction": "https:// address expected",
-    "fieldName": "letters, digits, - and _, starting with a letter"
+    "fieldName": "letters, digits, - and _, starting with a letter",
+    "repeatRange": "the minimum number of items is above the maximum"
   },
   "checks": {
     "homeUnpublished": "The home page is not published",
@@ -1246,6 +1248,10 @@
     "hostKeyChanged": "The server's identity changed since it was accepted: nothing was sent",
     "templateName": "Template name required",
     "route": "Unknown route",
+    "mcpSettings": "Invalid MCP settings (the port must be between 1024 and 65535).",
+    "mcpKey": "Invalid or unknown access key.",
+    "unsaved": "Save the project first.",
+    "proposal": "This proposal no longer exists, or has already been decided.",
     "internal": "Internal error",
     "json": "Invalid JSON",
     "lanAddress": "No local network address: connect this computer to a Wi-Fi or Ethernet network",
@@ -1259,7 +1265,9 @@
     "entriesLimit": "{{max}} entries at most per collection",
     "fieldType": "The type of the field “{{field}}” ({{collection}}) cannot be changed: add a new field instead",
     "referenceMissing": "Field “{{field}}”: the referenced entry does not exist",
-    "noPrevious": "No previous version to restore"
+    "noPrevious": "No previous version to restore",
+    "mcpClientMissing": "{{client}} was not found on this computer: install it, open it once, then connect it.",
+    "mcpClientFile": "The configuration of {{client}} ({{file}}) could not be updated safely, so it was left as it was. Create a key below and add the server by hand."
   },
   "components": {
     "accordionItem": {
@@ -1833,5 +1841,110 @@
     "noField": "None",
     "entry": "Entry shown",
     "noEntry": "No ready entry: placeholders shown"
+  },
+  "editorMode": {
+    "design": "Reserved to Design mode: the editor changes the content only.",
+    "notEditable": "This element is not editable content in Editor mode.",
+    "structure": "Items are added, moved or removed only in a repeatable container.",
+    "repeatModel": "A new item must be a copy of an existing item of the container.",
+    "repeatCount": "This container holds between {{min}} and {{max}} items.",
+    "pagesCreate": "Creating pages is not allowed in Editor mode for this project.",
+    "pagesDelete": "Deleting pages, or leaving them out of the site, is not allowed in Editor mode for this project.",
+    "pageTemplate": "A new page must be a copy of a page template.",
+    "menus": "Changing the menus is not allowed in Editor mode for this project.",
+    "required": "This content is required.",
+    "maxLength": "At most {{max}} characters."
+  },
+  "agents": {
+    "open": "AI agents",
+    "title": "AI agents (MCP)",
+    "intro": "Connect an AI agent such as Claude Code or Codex to the Studio on this computer. It works with your own subscription and model: the Studio sends nothing to anyone, the agent comes to it.",
+    "learnMore": "How it works",
+    "unavailable": "AI agents connect to the Studio running on your own computer: the desktop application, or a local installation. They cannot reach a hosted Studio.",
+    "enable": "Allow AI agents to connect",
+    "active": "Agents connect at",
+    "restart": "Restart the application to use port {{port}}: agents will find the Studio there at every launch.",
+    "portBusy": "Port {{port}} is used by another program: choose another port, then restart the application.",
+    "port": "Port",
+    "savePort": "Save",
+    "keys": "Access keys",
+    "noKeys": "No key yet: create one for each agent you connect.",
+    "createdTitle": "Key “{{name}}” created.",
+    "createdOnce": "Copy it now: it will not be shown again.",
+    "copyKey": "Copy the key",
+    "copy": "Copy",
+    "copied": "Copied",
+    "otherClients": "Other clients (JSON)",
+    "allProjects": "All projects",
+    "someProjects": "Only some projects",
+    "createdOn": "created {{date}}",
+    "expiresOn": "expires {{date}}",
+    "revoke": "Revoke",
+    "revokeConfirm": "Revoke the key “{{name}}”? The agent using it will no longer reach the Studio.",
+    "newKey": "New access key",
+    "keyName": "Name",
+    "keyNamePlaceholder": "Claude Code on my laptop",
+    "projects": "Projects",
+    "expires": "Expires",
+    "createKey": "Create the key",
+    "close": "Close",
+    "changed": "{{label}} (applied by an agent; ⌘Z undoes it)",
+    "changedWhileEditing": "{{by}} changed the saved project while you were editing: saving will be refused. Overwrite keeps your version and drops the agent's change.",
+    "proposes": "{{by}} proposes: {{label}}",
+    "morePending_one": "{{count}} more waiting",
+    "morePending_other": "{{count}} more waiting",
+    "review": "Review",
+    "proposalTitle": "Proposal of {{by}}",
+    "accept": "Apply",
+    "saveAndAccept": "Save and apply",
+    "proposalFailed": "The proposal no longer applies to the site: {{error}}",
+    "reasons": {
+      "policy": "its key asks for your approval",
+      "removal": "it removes part of the site",
+      "manyRemovals": "it removes many elements",
+      "unsavedChanges": "you had unsaved changes"
+    },
+    "permissions": "Access",
+    "presets": {
+      "read": "Read only",
+      "content": "Content",
+      "design": "Design",
+      "full": "Full"
+    },
+    "presetHints": {
+      "read": "Reads the sites, changes nothing.",
+      "content": "Texts, links, media of the elements, collection entries.",
+      "design": "Content, styles, tokens, structure, pages: everything but the site settings and the media library.",
+      "full": "Everything the Studio allows but publishing, media import included."
+    },
+    "policy": "Changes",
+    "policies": {
+      "apply": "Applied at once (you undo them in the Studio)",
+      "propose": "Proposed, applied after your approval"
+    },
+    "access": {
+      "read": "read only",
+      "content": "content",
+      "design": "design",
+      "full": "full",
+      "custom": "custom"
+    },
+    "approval": "with approval",
+    "browser": "Allow agents to look at the pages",
+    "browserHint": "An agent then sees and measures the pages as published, to adjust a detail to the pixel. The Studio opens Google Chrome (or Microsoft Edge) in the background, invisible, with its own empty profile: never your tabs, accounts or history. It shows only the pages of your sites.",
+    "browserRequest": "{{by}} asks to look at the pages (opens Chrome in the background)",
+    "allow": "Allow",
+    "removeEntry": "remove the entry “{{slug}}” (collection {{collection}})",
+    "entriesChanged": "{{label}} (saved by an agent)",
+    "clients": "Connect an agent",
+    "clientsHint": "The Studio adds itself to the agent’s settings with a new key. Restart the agent afterwards.",
+    "connect": "Connect",
+    "reconnect": "Reconnect",
+    "disconnect": "Disconnect",
+    "connected": "Connected ({{access}})",
+    "notDetected": "Not found on this computer",
+    "connectedDone": "{{client}} is connected. Restart it (quit every open session) to reach the Studio.",
+    "disconnectConfirm": "Disconnect {{client}}? The Studio removes itself from its settings and revokes its key.",
+    "codexConfig": "Codex (~/.codex/config.toml)"
   }
 }

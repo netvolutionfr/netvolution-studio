@@ -4,6 +4,8 @@ import { listEntries } from './api.ts';
 
 /** Event sent after an entry is saved, deleted or restored: their readers load them again. */
 export const ENTRIES_CHANGED = 'ns:entries';
+/** Event sent when an AI agent changed entries (MC-07): the entry lists load them again. */
+export const AGENT_ENTRIES = 'ns:agent-entries';
 
 /** Entries of the site's collections (drafts included), read from the server (CO-06). */
 export function useEntries(projectId: string, saved: Site['collections']) {

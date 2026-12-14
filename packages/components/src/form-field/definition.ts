@@ -54,6 +54,7 @@ export const formField = defineComponent({
   }),
   children: 'none',
   styleGroups: ['spacing', 'size', 'item', 'typography', 'visibility', 'position', 'effects'],
+  content: ['label', 'placeholder', 'options'],
   fields: [
     { kind: 'text', prop: 'label', label: t('components.formField.fields.label') },
     {

@@ -40,5 +40,8 @@
   },
   "allowScripts": {
     "fsevents": false
+  },
+  "overrides": {
+    "css-what": "8.1.0"
   }
 }

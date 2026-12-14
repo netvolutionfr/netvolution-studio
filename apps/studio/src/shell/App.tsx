@@ -1,5 +1,6 @@
 import { type Rect, t } from '@ns/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { AgentSync } from './AgentSync.tsx';
 import { Assistant } from './Assistant.tsx';
 import { Canvas } from './Canvas.tsx';
 import { ContentSpace } from './ContentSpace.tsx';
@@ -119,6 +120,7 @@ export function App() {
           : `${panels.left}px 6px minmax(0, 1fr) 6px ${panels.right}px`,
       }}
     >
+      <AgentSync />
       <Toolbar
         width={width}
         onWidth={setWidth}

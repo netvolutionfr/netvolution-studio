@@ -64,6 +64,16 @@ The Studio is young: some features of page builders do not exist yet, others are
 | An entry added by hand in the exported sources is not in the sitemap, and its picture is not optimized unless another entry uses it | Enter it in the Studio and export again |
 | Pages of entries are rebuilt only at export | Export and publish again after entering entries |
 
+## AI agents
+
+| Limit | Workaround |
+|---|---|
+| Agents only reach the Studio of your own computer, while it is open | Leave the Studio open while the agent works |
+| An agent reads the saved version of the site, and its batches wait while you have unsaved changes | Save before asking it; accept its proposals with **Save and apply** |
+| An agent sees the pages only through Google Chrome or Microsoft Edge, installed on the computer, and only with your authorization | Install Chrome; allow it in **AI agents** |
+| The entries an agent changes are saved at once, outside the history: ⌘Z does not undo them | Open the entry and restore its previous version |
+| Proposals and the agents' undo points are lost when the Studio quits | Decide the proposals before quitting; ⌘Z still undoes in the open project |
+
 ## Export and publishing
 
 | Limit | Workaround |

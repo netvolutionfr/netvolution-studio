@@ -1408,7 +1408,8 @@ aside.panel {
   color: var(--text-subtle);
   font-size: var(--text-xs);
 }
-.journal-ai {
+.journal-ai,
+.journal-mcp {
   color: var(--accent-text);
   font-weight: var(--weight-semibold);
 }
@@ -1797,4 +1798,94 @@ aside.panel {
 }
 .binding-choice {
   margin-top: calc(-1 * var(--space-2));
+}
+
+/* AI agents (ADR-0033, MC-01, MC-02) */
+.projects-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.agents-dialog {
+  width: min(640px, calc(100vw - 2 * var(--space-5)));
+}
+.agents-dialog h3 {
+  margin: var(--space-5) 0 var(--space-3);
+  font-size: var(--text-md);
+}
+.agents-dialog code {
+  word-break: break-all;
+}
+.agents-status {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+.agents-status p {
+  margin: 0;
+}
+.agents-keys {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  list-style: none;
+}
+.agents-keys li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.agents-key {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.agents-created {
+  display: grid;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--accent-text);
+  border-radius: var(--radius-md);
+}
+.agents-created p {
+  margin: 0;
+}
+.agents-secret {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.agents-snippet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: var(--text-sm);
+}
+.agents-pre {
+  overflow: auto;
+  margin: var(--space-2) 0 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--bg-panel);
+  font-size: var(--text-xs, 0.75rem);
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.agents-projects {
+  display: grid;
+  gap: var(--space-2);
+  max-height: 10em;
+  overflow: auto;
+  margin: 0;
+  padding: 0 0 0 calc(104px + var(--space-4));
+  border: 0;
+}
+
+.toasts-agents {
+  bottom: calc(var(--space-6) + 96px);
+}
+.agents-preset-hint {
+  margin: calc(-1 * var(--space-2)) 0 0 calc(104px + var(--space-4));
 }

@@ -116,8 +116,21 @@ fn main() {
             let resources = app.path().resource_dir()?.join("app");
             let data = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data)?;
-            // ponytail: free port picked then released; tiny race if another process grabs it first.
-            let port = TcpListener::bind("127.0.0.1:0")?.local_addr()?.port();
+            // MCP enabled (ADR-0033): the fixed port of its settings, so that agents find the Studio
+            // again; taken by another program, a free port and MCP stays off (the Studio says why).
+            let mcp_port = std::fs::read_to_string(data.join("mcp.json"))
+                .ok()
+                .and_then(|raw| serde_json::from_str::<serde_json::Value>(&raw).ok())
+                .filter(|mcp| mcp["enabled"].as_bool() == Some(true))
+                .and_then(|mcp| mcp["port"].as_u64())
+                .and_then(|port| u16::try_from(port).ok());
+            // ponytail: port picked then released; tiny race if another process grabs it first.
+            let fixed = mcp_port.filter(|p| TcpListener::bind(("127.0.0.1", *p)).is_ok());
+            let port = match fixed {
+                Some(port) => port,
+                None => TcpListener::bind("127.0.0.1:0")?.local_addr()?.port(),
+            };
+            let port_busy = mcp_port.is_some() && fixed.is_none();
             let node = std::env::current_exe()?.with_file_name(if cfg!(windows) { "node.exe" } else { "node" });
             // `--import` takes a URL: an absolute Windows path (C:\…) would read as a URL scheme.
             let hook = tauri::Url::from_file_path(resources.join("resolve-ns.mjs"))
@@ -136,6 +149,7 @@ fn main() {
                 .env("NS_DATA_DIR", &data)
                 .env("NS_LAN_PREVIEW", "1")
                 .env("NS_SECRETS", "stdio")
+                .env("NS_MCP_PORT_BUSY", if port_busy { "1" } else { "0" })
                 .stdin(Stdio::piped())
                 .stdout(Stdio::piped())
                 .spawn()?;

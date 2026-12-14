@@ -4,7 +4,7 @@
 // of the Atelier Nord template in that language (ADR-0024).
 // Usage: npm run guide:screenshots [en|fr]
 import { execFileSync } from 'node:child_process';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { LOCALES } from '@ns/core';
@@ -309,6 +309,34 @@ async function capture(browser: Browser, url: string, lang: Lang) {
     'detail-page',
     inspector.locator('.ui-section', { hasText: t('Page de fiche de la collection') }),
   );
+
+  step(`[${lang}] AI agents (MCP)`);
+  await page.goto(`${url}/`);
+  await page.getByRole('button', { name: t('Agents IA'), exact: true }).click();
+  const agents = page.getByRole('dialog', { name: t('Agents IA (MCP)') });
+  await agents.getByLabel(t('Autoriser les agents IA à se connecter')).check();
+  // The keys of the other language's run: one key on the picture.
+  const revoke = agents.getByRole('button', { name: t('Révoquer') });
+  while ((await revoke.count()) > 0) {
+    const before = await revoke.count();
+    await revoke.first().click();
+    await page.waitForFunction(
+      ([n]) => document.querySelectorAll('.agents-keys:not(.agents-clients) li').length < (n as number),
+      [before],
+    );
+  }
+  // One-click connection (MC-10), into the temporary home folder of this instance.
+  await agents
+    .locator('.agents-clients li', { hasText: 'Codex' })
+    .getByRole('button', { name: t('Connecter'), exact: true })
+    .click();
+  await agents.getByText(L('Connecté (design)', 'Connected (design)')).waitFor({ timeout: 3000 });
+  await agents
+    .getByLabel(t('Nom'), { exact: true })
+    .fill(L('Claude Code sur mon portable', 'Claude Code on my laptop'));
+  await agents.getByRole('button', { name: t('Créer la clé') }).click();
+  await agents.locator('.agents-created').waitFor({ timeout: 3000 });
+  await shot('agents', agents);
   await page.close();
   console.log(`Screenshots in ${images}`);
 }
@@ -316,6 +344,8 @@ async function capture(browser: Browser, url: string, lang: Lang) {
 step('Building the Studio');
 execFileSync('npm', ['run', 'build', '-w', '@ns/studio'], { cwd: repo, stdio: 'pipe' });
 const work = await mkdtemp(join(tmpdir(), 'ns-guide-'));
+await mkdir(join(work, 'home/.codex'), { recursive: true });
+await writeFile(join(work, 'home/.claude.json'), '{}\n');
 const app = await serve(join(repo, 'apps/studio/dist'), {
   middleware: createApi({
     dataDir: join(work, 'data'),
@@ -324,6 +354,9 @@ const app = await serve(join(repo, 'apps/studio/dist'), {
     fontsDir: join(repo, 'fonts'),
     // Simulated provider (deterministic, no network) for the assistant chapter.
     ai: aiConfigFromEnv({ NS_AI_PROVIDER: 'simulated' }),
+    // AI agents chapter (ADR-0033): settings and keys of this temporary instance, and the clients'
+    // configurations in a temporary home folder (MC-10).
+    mcp: { home: join(work, 'home') },
   }),
 });
 const browser = await chromium.launch();

@@ -16,6 +16,7 @@ import {
   type Detail,
   type DocNode,
   detailSchema,
+  editableSchema,
   entityIdSchema,
   type Instance,
   instanceSchema,
@@ -137,6 +138,8 @@ export type NodeTemplate = {
   instance?: Instance | undefined;
   classes?: string[] | undefined;
   bindings?: DocNode['bindings'] | undefined;
+  /** Editable region (EM-02): kept by copies, so a duplicate stays editable like its model. */
+  editable?: DocNode['editable'] | undefined;
 };
 export const nodeTemplateSchema: z.ZodType<NodeTemplate> = z.lazy(() =>
   z.strictObject({
@@ -148,6 +151,7 @@ export const nodeTemplateSchema: z.ZodType<NodeTemplate> = z.lazy(() =>
     instance: instanceSchema.optional(),
     classes: z.array(customClassSchema).max(8).optional(),
     bindings: z.record(z.string().max(64), z.strictObject({ field: fieldIdSchema })).optional(),
+    editable: editableSchema.optional(),
   }),
 );
 
@@ -163,6 +167,7 @@ export function toTemplate(doc: Site, id: string): NodeTemplate | null {
     ...(node.instance ? { instance: structuredClone(node.instance) } : {}),
     ...(node.classes ? { classes: [...node.classes] } : {}),
     ...(node.bindings ? { bindings: structuredClone(node.bindings) } : {}),
+    ...(node.editable ? { editable: structuredClone(node.editable) } : {}),
     children: node.children.map((c) => toTemplate(doc, c)).filter((t): t is NodeTemplate => t !== null),
   };
 }
@@ -188,6 +193,7 @@ export function buildTree(
       ...(t.instance ? { instance: structuredClone(t.instance) } : {}),
       ...(t.classes?.length ? { classes: [...t.classes] } : {}),
       ...(t.bindings && Object.keys(t.bindings).length ? { bindings: structuredClone(t.bindings) } : {}),
+      ...(t.editable ? { editable: structuredClone(t.editable) } : {}),
     };
     next = withNodes(next, { [id]: node });
     const children = (t.children ?? []).map(build);

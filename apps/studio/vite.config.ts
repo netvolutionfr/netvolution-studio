@@ -17,6 +17,7 @@ function devApi(): Plugin {
     ai: aiConfigFromEnv(process.env, resolve(repo, 'data/ai-log.jsonl')),
     exportsDir: resolve(repo, 'exports'),
     fontsDir: resolve(repo, 'fonts'),
+    mcp: {},
   });
   return {
     name: 'ns-dev-api',

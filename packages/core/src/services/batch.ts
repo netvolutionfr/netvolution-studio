@@ -1,6 +1,7 @@
 import { loadSite } from '../document/load.ts';
 import type { DocNode, Site } from '../document/schema.ts';
 import { type CommandContext, type CommandError, type CommandName, commands } from '../editor/commands.ts';
+import { editorRefusal } from '../editor/mode.ts';
 import { issuesMessage, type Message, type MessageKey, msg } from '../i18n/index.ts';
 import { PERMISSIONS, type Permission, permissionOf } from './catalog.ts';
 
@@ -69,6 +70,8 @@ export function runBatch(
     if (!result.ok) return fail(result.error.code, result.error.message);
     const check = loadSite(result.doc, ctx.registry);
     if (!check.ok) return fail('invalid', msg('text', { text: check.diagnostics.map((d) => d.message) }));
+    const refusal = editorRefusal(doc, result.doc, ctx.registry);
+    if (refusal) return fail('not-allowed', refusal);
     doc = result.doc;
     results.push({ name, created: result.created, notice: result.notice });
   }

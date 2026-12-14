@@ -46,6 +46,11 @@ const api = createApi({
   ...(lan && { lan }),
   // Export dependencies bundled with the desktop application (ADR-0029, desktop/stage.ts).
   ...(shell && { secrets: shell.secrets, files: shell.files }),
+  // Local MCP server (ADR-0033): only on the loopback, never in the hosted container. The desktop
+  // application listens on the fixed port of the MCP settings when it could take it.
+  ...(['127.0.0.1', 'localhost', '::1'].includes(host) && {
+    mcp: shell ? { listenPort: port, portBusy: process.env.NS_MCP_PORT_BUSY === '1' } : {},
+  }),
   ...(existsSync(join(repo, 'export-deps/node_modules')) && {
     buildDeps: join(repo, 'export-deps/node_modules'),
   }),

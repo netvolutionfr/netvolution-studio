@@ -31,6 +31,7 @@ It is not meant for online shops, blogs with many authors or web applications.
 - **Yours, everywhere.** Projects stay on your computer. The site goes to any host: shared hosting over FTP, Netlify, Cloudflare Pages, your own server. No subscription, no lock-in.
 - **A complete showcase site.** Pages and menus, shared header and footer, media library, SEO and redirects, reusable sections and components, site templates, accessible animations, rich text, gallery, marquee, carousel, contact form, controlled custom CSS.
 - **Content collections.** Products, projects, events: entries typed in forms, shown by lists (sorted, filtered, paginated) and by a page per entry, all designed once; still a static site, the entries read at build time ([ADR-0032](docs/architecture/adr/ADR-0032-content-collections.md)).
+- **Driven by your own AI agent.** Connect Claude Code, Codex or any MCP client to the Studio on your computer, and let it build and adjust your sites with you: it works through the same operations as the interface, looks at the pages and measures them to the pixel at any screen width, every change shows live in the canvas and is undone in one step, removals wait for your approval ([guide](docs/guide/13-ai-agents.md), [ADR-0033](docs/architecture/adr/ADR-0033-mcp-server.md)).
 - **AI assistance under control** (optional, web version for now): the assistant proposes changes, which you preview and approve before anything is applied.
 - **English and French** interface; the content the Studio writes into a site follows the site's language.
 
@@ -134,6 +135,16 @@ server {
 - One user at a time per project: a concurrent save is refused, not merged.
 - Automatic deployment from GitHub (GHCR image, SSH, approval on a version tag): see [deploy/README.md](deploy/README.md) and [ADR-0015](docs/architecture/adr/ADR-0015-docker-hosting.md).
 
+## Working with an AI agent
+
+The Studio is also a tool for AI agents. In the desktop application, open **AI agents** on the projects screen, allow the connection, restart once, then click **Connect** next to Claude Code or Codex: the Studio adds itself to the agent's settings with a new key, and you restart the agent. Any other MCP client gets an access key and a configuration to copy, for example:
+
+```sh
+claude mcp add --transport http netvolution-studio http://127.0.0.1:47320/mcp --header "Authorization: Bearer nsk_…"
+```
+
+Then ask: "In Netvolution Studio, add a Testimonials page in the style of the home page and link it in the main menu." The agent uses your own subscription and model; the Studio sends nothing to anyone. Each key is limited to its projects and its access (read only, content, design, full), changes appear live and are undone with ⌘Z, removals wait for your approval, and nothing is ever published by an agent. Details: [guide, chapter 13](docs/guide/13-ai-agents.md).
+
 ## Putting an exported site online
 
 The Studio does not publish the site itself: it exports files, which you upload to any host. Nothing runs on the server and no link to the Studio remains. The details, for designers, are in the guide's [publishing chapter](docs/guide/12-publish-and-deliver.md).
@@ -175,6 +186,8 @@ Tatsu (a WordPress page builder) is an ergonomic reference only; none of its cod
 ### Project status
 
 The three planned milestones are delivered and validated (10/30/2026): visual editor of a page, complete showcase site, then creativity and productivity (reuse, animations, AI). Changes followed (ADR-0017 to ADR-0026), then the desktop application and the device preview (ADR-0027, ADR-0028). Known limitations: [docs/limitations.md](docs/limitations.md).
+
+In progress: the Editor mode ([ADR-0031](docs/architecture/adr/ADR-0031-editor-mode.md)).
 
 Out of the current scope: accounts and roles in the Studio, real-time collaboration, editorial administration for the client, e-commerce, WordPress migration.
 

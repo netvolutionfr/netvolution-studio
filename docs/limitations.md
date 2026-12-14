@@ -92,3 +92,15 @@
 - **AI assistant** unavailable in the desktop application: no screen to enter a key yet.
 - **No automatic update**. macOS is signed and notarized; Windows and Linux are not signed, and not tried yet.
 - **Device preview**: view only (no selection or editing from the phone), over HTTP on the local network with a token. The phone must be on the same Wi-Fi as the computer. Reloading the Studio interrupts the live updates until the dialog is reopened.
+
+## AI agents through MCP (ADR-0033, 09-mcp.md)
+
+- **Collection entries** changed by an agent are saved at once, outside the history: ⌘Z does not undo them; the previous version of a changed entry stays restorable. An entry form open in the Studio while an agent changes the same entry keeps its own values: saving it overwrites the agent's (whose version becomes the previous one).
+- **Media import**: a media whose addition is refused (proposal) leaves its file unused in the project folder. Dimensions are read from the file header; an unusual file can need `width` and `height`.
+- **Render and measures** need Google Chrome or Microsoft Edge installed (no browser is bundled) and the user's authorization. They show the Studio preview: the same rendering as the canvas, not the Astro build (the fidelity bench keeps the two aligned). Resources outside the Studio (an external video, a font from another site) are blocked, so they are missing from the images. The browser takes several hundred MB while open (closed after 5 idle minutes).
+- **Local only**, while the Studio runs: never the hosted container, never the local network. In the desktop application, the fixed port takes effect after a restart; if it is taken, MCP stays off until another port is chosen.
+- **Saved version**: an agent reads and writes `site.json`. While a tab holds unsaved changes, its batches become proposals. A change arriving in a tab that became dirty meanwhile (a race) ends in the usual save conflict.
+- **In memory**: proposals, undo points of `revert_batch` (50 at most) and the request counter (60 per minute per key) are lost when the server stops. `revert_batch` refuses once the site changed after the batch.
+- **One writer at a time per project** for agents and proposals; a Studio save between the read and the write of a batch is not detected (a window of a few milliseconds).
+- **Protocol written in-house** (no SDK): checked against the official SDK client (2025-11-25) and by tests for the 2026-07-28 revision; no streaming answers (SSE), no resources or prompts.
+- The log `mcp-log.jsonl` grows without rotation.

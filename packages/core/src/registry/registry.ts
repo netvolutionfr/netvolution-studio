@@ -69,6 +69,11 @@ export interface ComponentDefinition<P extends Record<string, unknown> = Record<
   /** Content fields shown in the inspector, in order. */
   fields: readonly PropField[];
   /**
+   * Props that are content (EM-03, ADR-0031): an editor may change them on a node marked editable.
+   * Every other prop and every style is design. Absent: the component is read-only in Editor mode.
+   */
+  content?: readonly string[];
+  /**
    * Prop edited in place in the canvas by double-click (ADR-0025); its `text`, `richText` or
    * `richTextList` field gives the editor. `selector` finds the element holding the text in the page
    * (`{id}`: the node id), by default the node's own element `.ns-{id}`.

@@ -73,6 +73,7 @@ export const marquee = defineComponent({
   }),
   children: 'none',
   styleGroups: ['spacing', 'size', 'item', 'typography', 'background', 'visibility', 'position', 'effects'],
+  content: ['texts', 'images'],
   fields: [
     {
       kind: 'select',

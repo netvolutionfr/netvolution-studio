@@ -51,6 +51,30 @@ export const customClassSchema = z
   .string()
   .regex(/^(?!ns-)[a-z][a-z0-9-]{0,39}$/, 'schema.className' satisfies MessageKey);
 
+/** What a constraint allows for a content property in Editor mode (EM-02, ADR-0031). */
+export const contentConstraintSchema = z.strictObject({
+  /** Maximum length of the plain text. */
+  maxLength: z.number().int().min(1).max(100000).optional(),
+  /** An empty value is refused (a text, a picture, an alternative text). */
+  required: z.literal(true).optional(),
+});
+export type ContentConstraint = z.infer<typeof contentConstraintSchema>;
+
+/**
+ * What an editor may change on a node in Editor mode (EM-02, ADR-0031); absent: read-only.
+ * `content`: its content properties (EM-03); `repeat`: its children can be duplicated, reordered and
+ * removed, between `min` and `max`.
+ */
+export const editableSchema = z.strictObject({
+  content: z.literal(true).optional(),
+  repeat: z
+    .strictObject({ min: z.number().int().min(0).max(200), max: z.number().int().min(1).max(200) })
+    .refine((r) => r.min <= r.max, 'schema.repeatRange' satisfies MessageKey)
+    .optional(),
+  constraints: z.record(z.string().max(64), contentConstraintSchema).optional(),
+});
+export type Editable = z.infer<typeof editableSchema>;
+
 export const nodeSchema = z.strictObject({
   id: nodeIdSchema,
   type: z.string().regex(/^[a-z][a-z0-9-]{0,63}$/),
@@ -65,6 +89,8 @@ export const nodeSchema = z.strictObject({
   classes: z.array(customClassSchema).min(1).max(8).optional(),
   /** Properties fed by a field of the current entry (CO-03, ADR-0032); `props` keeps the placeholder. */
   bindings: z.record(z.string().max(64), z.strictObject({ field: fieldIdSchema })).optional(),
+  /** Editable region (EM-02, ADR-0031). */
+  editable: editableSchema.optional(),
 });
 
 /** Library metadata shared by every media kind (SB-06); optional, so older sites stay valid. */
@@ -160,6 +186,8 @@ export const pageSchema = z.strictObject({
    * first picture of the collection.
    */
   detail: z.lazy(() => detailSchema).optional(),
+  /** Page template (EM-04): an editor with `pages.create` makes new pages from it. */
+  template: z.literal(true).optional(),
 });
 
 export const detailSchema = z.strictObject({
@@ -246,6 +274,17 @@ export const symbolSchema = z.strictObject({
     .max(100),
 });
 
+/** Rights the designer grants to the editor (EM-04), all off by default. */
+export const EDITOR_RIGHTS = ['pages.create', 'pages.delete', 'menus.edit'] as const;
+export type EditorRight = (typeof EDITOR_RIGHTS)[number];
+
+/** Mode of the project (EM-01, ADR-0031); absent: Design mode. */
+export const editorSchema = z.strictObject({
+  mode: z.enum(['designer', 'editor']),
+  rights: z.array(z.enum(EDITOR_RIGHTS)).max(EDITOR_RIGHTS.length).optional(),
+});
+export type EditorSettings = z.infer<typeof editorSchema>;
+
 /** Named menu (SB-03): entries link to pages (by id) or URLs; one level of sub-entries. */
 const menuEntry = { id: entityIdSchema, label: z.string().min(1).max(120), link: linkSchema };
 export const menuItemSchema = z.strictObject({
@@ -293,6 +332,8 @@ export const siteSchema = z.strictObject({
   customCss: z.string().max(CUSTOM_CSS_MAX).optional(),
   /** Content collections (ADR-0032): their definitions; the entries are in the project's database. */
   collections: z.array(collectionSchema).max(COLLECTIONS_MAX).optional(),
+  /** Design or Editor mode, and the editor's rights (ADR-0031). */
+  editor: editorSchema.optional(),
 });
 
 export type Breakpoint = z.infer<typeof breakpointSchema>;

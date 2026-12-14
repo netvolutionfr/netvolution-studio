@@ -64,6 +64,16 @@ Le Studio est jeune : certaines fonctions des page builders n’existent pas enc
 | Une fiche ajoutée à la main dans les sources exportées n’est pas dans le sitemap, et son image n’est optimisée que si une autre fiche l’utilise | Saisissez-la dans le Studio et exportez de nouveau |
 | Les pages de fiche ne sont reconstruites qu’à l’export | Exportez et publiez de nouveau après la saisie des fiches |
 
+## Agents IA
+
+| Limite | Contournement |
+|---|---|
+| Les agents ne joignent que le Studio de votre ordinateur, pendant qu’il est ouvert | Laissez le Studio ouvert pendant que l’agent travaille |
+| Un agent lit la version enregistrée du site, et ses lots attendent tant que vous avez des modifications non enregistrées | Enregistrez avant de l’interroger ; acceptez ses propositions avec **Enregistrer et appliquer** |
+| Un agent ne voit les pages qu’à travers Google Chrome ou Microsoft Edge, installé sur l’ordinateur, et seulement avec votre autorisation | Installez Chrome ; autorisez-le dans **Agents IA** |
+| Les fiches qu’un agent modifie sont enregistrées tout de suite, hors de l’historique : ⌘Z ne les annule pas | Ouvrez la fiche et restaurez sa version précédente |
+| Les propositions et les points d’annulation des agents sont perdus quand le Studio se ferme | Tranchez les propositions avant de quitter ; ⌘Z annule toujours dans le projet ouvert |
+
 ## Export et publication
 
 | Limite | Contournement |

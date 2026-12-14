@@ -1,7 +1,8 @@
 import { type Diagnostic, formatDate, getLocale, t, tm } from '@ns/core';
-import { CopyPlus, Plus, Trash2, Upload } from 'lucide-react';
+import { Bot, CopyPlus, Plus, Trash2, Upload } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Button, IconButton } from '../ui/index.ts';
+import { AgentsDialog } from './AgentsDialog.tsx';
 import {
   ApiError,
   createFromTemplate,
@@ -39,6 +40,7 @@ export function Projects() {
   const [name, setName] = useState('');
   const [template, setTemplate] = useState(BLANK);
   const fileInput = useRef<HTMLInputElement>(null);
+  const [agents, setAgents] = useState(false);
 
   const run = async (action: () => Promise<unknown>) => {
     setError(null);
@@ -104,7 +106,12 @@ export function Projects() {
       <div className="projects-inner">
         <div className="projects-head">
           <h1>{t('projects.title')}</h1>
-          <LanguageMenu />
+          <span className="projects-tools">
+            <Button type="button" variant="ghost" icon={Bot} onClick={() => setAgents(true)}>
+              {t('agents.open')}
+            </Button>
+            <LanguageMenu />
+          </span>
         </div>
         <p className="projects-help">
           {t('projects.firstTime')}{' '}
@@ -252,6 +259,7 @@ export function Projects() {
           </>
         )}
       </div>
+      <AgentsDialog open={agents} onClose={() => setAgents(false)} />
     </main>
   );
 }
