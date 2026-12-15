@@ -4,7 +4,7 @@
 
 # 1. Build of the application (development dependencies included)
 # Node 26 LTS (active), version and checksum pinned; Dependabot proposes the patches.
-FROM node:26.13.1-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS build
+FROM node:26.15.0-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e AS build
 WORKDIR /app
 ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
 COPY package.json package-lock.json ./
@@ -20,7 +20,7 @@ COPY . .
 RUN npm run build -w @ns/studio
 
 # 2. Runtime dependencies only, then the sources run by Node (native TypeScript)
-FROM node:26.13.1-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS runtime-deps
+FROM node:26.15.0-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e AS runtime-deps
 WORKDIR /app
 COPY --from=build /app/package.json /app/package-lock.json ./
 COPY --from=build /app/apps/studio/package.json apps/studio/
@@ -40,7 +40,7 @@ COPY apps/studio/dev-server apps/studio/dev-server
 COPY --from=build /app/apps/studio/dist apps/studio/dist
 
 # 3. Final image: unprivileged user; npm and tar serve the export (Astro build, archive)
-FROM node:26.13.1-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5
+FROM node:26.15.0-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e
 # The day's Alpine security patches, on every build.
 RUN apk upgrade --no-cache && apk add --no-cache tar && mkdir /data && chown node:node /data
 WORKDIR /app
